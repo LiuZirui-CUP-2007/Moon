@@ -507,6 +507,26 @@ const midR = t => { const q = pairR(t); return lv(q.ink, q.sun, .5); };
 beatT.forEach((bt, i) => { if (bt > 203 && bt < 244) { const m = midR(bt); RIP.push({ t: bt, c: [m[0], 0, m[2]], R: 1.4, dur: 1.6, o: .3, n: 1, col: i % 2 ? 's' : 'i' }); } });
 const LANT_SEA = [], LANT_SKY = [], BIRDS = [];
 let ROSE_SPR = null;
+// 千瓣成心：线上的玫瑰踩着鼓点开；2:52 黄昏亮起时顺着线一路炸开，花瓣卷成旋风，再跟着笔尖铺满整颗心；最后随浑天仪飞进落日
+const BURST0 = 172.3, BURST_W = .9, PETAL_N = 44;
+let PETALS_H = [];
+function initPetals() {
+  const nb = t => { const i = bs(beatT, t); return beatT[Math.min(beatT.length - 1, i + 1)] || t; };
+  const dummy = { c: [0, 0, 0], r: 1 };
+  // 心上第 u 处被笔画到的时刻（u = π·E(P(t,173,178.3)) 的反函数）
+  const tOfU = u => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (PI * E(m) < u) lo = m; else hi = m; } return 173 + 5.3 * lo; };
+  VINE.forEach((V, i) => {
+    V.open = nb(V.t + .15); V.tb = BURST0 + BURST_W * i / Math.max(1, VINE.length - 1);
+    V.pb = wedXform(V.tb, dummy)(V.p);
+    for (let j = 0; j < PETAL_N; j++) {
+      const id = i * PETAL_N + j, h = k => hash(id * 13.17 + k * 7.31);
+      const side = h(1) < .5 ? -1 : 1, u = PI * Math.pow(h(2), .85), off = [(h(3) - .5) * .55, (h(4) - .5) * .55, (h(5) - .5) * .35];
+      const T = add(heartPt(u, side), add(mul(HE1, off[0]), [0, off[1], 0])), nz = nrm(cross(HE1, [0, 1, 0]));
+      const dir = nrm([h(6) - .5, h(7) - .3, h(8) - .5]);
+      PETALS_H.push({ b: V.tb + .05 * h(9), p0: V.pb, T: add(T, mul(nz, off[2])), L: Math.max(V.tb + 1.2, tOfU(u) + .2 + .7 * h(10)), dir, sp: 1.6 + 2.2 * h(11), h0: h(12), h1: h(13), h2: h(14), sz: .11 + .07 * h(15), shade: (id * 7) % 3 });
+    }
+  });
+}
 // 玫瑰贴图：离屏画布手绘一朵三分之四视角的玫瑰（花苞 / 盛开两张），在场景里当作朝向镜头的贴片
 function mkRoseSprite(pal, open) {
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
@@ -571,6 +591,7 @@ beatT.forEach((bt, i) => {
   if (bt > 221.5 && hash(i * 7.7) < .7) LANT_SKY.push({ t: bt, p: [m[0] + (h2 - .5) * 26, 1.5 + 2 * hash(i * 3.3), m[2] + 10 + 34 * h1], v: .45 + .35 * hash(i * 1.9), ph: h1 * 20 });
 });
 for (let j = 0; j < 7; j++) BIRDS.push({ o: [(hash(j * 4.1) - .5) * 14, 5 + 4 * hash(j * 2.3), -4 + 18 * hash(j * 6.7)], ph: hash(j * 8.8) * 6, sp: .25 + .3 * hash(j * 1.3) });
+initPetals();
 RIP.sort((a, b) => a.t - b.t); RIPt.length = 0; RIP.forEach(r => RIPt.push(r.t));
 
 // ---------- 渲染 ----------
@@ -879,6 +900,43 @@ function ribbonPal(dark, light, sheen) {
     cache.push(`${c[0] | 0},${c[1] | 0},${c[2] | 0}|`);
   }
   return { cache };
+}
+function drawPetals(t, xf, nk) {
+  const fk = flyK(t), list = [];
+  const PC = [0, 1, 2].map(i => mixC(PAL_SUN[i], PAL_SUNN[i], nk));
+  for (const q of PETALS_H) {
+    const dt = t - q.b; if (dt < 0) continue;
+    // 炸开 + 旋风
+    const ex = mul(q.dir, q.sp * (1 - Math.exp(-dt * 3.2)) / 3.2 * 1.6);
+    const rel = sub(q.p0, WC), r0 = Math.hypot(rel[0], rel[2]), th0 = Math.atan2(rel[2], rel[0]);
+    const th = th0 + 2.3 * (1 + .6 * q.h0) * dt, rr = lerp(r0, 4.2 + 3.2 * q.h1, 1 - Math.exp(-dt * 1.1)), yy = rel[1] + 1.6 * Math.sin(dt * 1.2 + q.h2 * 6) * (1 - Math.exp(-dt * 1.5)) + .5 * dt * (q.h1 - .35);
+    let P0 = add(add(WC, [rr * Math.cos(th), yy, rr * Math.sin(th)]), ex);
+    // 落到心上
+    const T = xf ? xf(q.T) : q.T, k = E(clamp((t - (q.L - 1.4)) / 1.4)), landed = t > q.L;
+    let w = lv(P0, T, k);
+    if (landed) w = add(w, [0, .04 * Math.sin(t * 2.2 + q.h0 * 9), 0]);
+    const s = proj(w); if (!s) continue;
+    const a = (1 - ss(.65, 1, fk)) * ss(0, .08, dt); if (a < .02) continue;
+    list.push([s, q, dt, landed, k, a]);
+  }
+  list.sort((x, y) => y[0][2] - x[0][2]);
+  ctx.save();
+  for (const [s, q, dt, landed, k, a] of list) {
+    const px = clamp(FF * q.sz / s[2], 1.6, 18) * (1 - .6 * fk), spin = landed ? q.h0 * TAU + .15 * Math.sin(t * 1.7 + q.h1 * 9) : q.h0 * TAU + dt * (3 + 4 * q.h1) * (1 - k);
+    const flip = landed ? .62 : .3 + .7 * Math.abs(Math.sin(dt * (4 + 3 * q.h2) + q.h1 * 9));
+    let c = PC[q.shade]; if (fk > 0) c = mixC(c, mixC(GOLDN, LIGHT, .5), fk);
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr); ctx.translate(s[0], s[1]); ctx.rotate(spin);
+    ctx.fillStyle = rgba(c, .95 * a); ctx.beginPath(); ctx.ellipse(0, 0, px, px * .62 * flip, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = rgba(mixC(c, LIGHT, .45), .55 * a); ctx.beginPath(); ctx.ellipse(-px * .25, -px * .12 * flip, px * .45, px * .22 * flip, 0, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  // 铺好的心在黄昏里透光
+  if (nk > .02 && t > 174) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gl = nk * ss(174, 179, t) * (1 - ss(.65, 1, fk)) * (.55 + .25 * drums(t));
+    for (const [s, q, dt, landed] of list) { if (!landed || (q.shade !== 2)) continue; const r = clamp(FF * .35 / s[2], 4, 26), g = ctx.createRadialGradient(s[0], s[1], 0, s[0], s[1], r); g.addColorStop(0, rgba([255, 150, 120], .22 * gl)); g.addColorStop(1, rgba([255, 150, 120], 0)); ctx.fillStyle = g; ctx.fillRect(s[0] - r, s[1] - r, 2 * r, 2 * r); }
+    ctx.restore();
+  }
 }
 function flushRibbons() {
   const arr = RQ.slice(0, RQn).sort((a, b) => b.z - a.z);
@@ -1192,15 +1250,17 @@ function render(t) {
     if (!ROSE_SPR) ROSE_SPR = { p: [mkRoseSprite(PAL_SUN, 0), mkRoseSprite(PAL_SUN, 1)], n: [mkRoseSprite(PAL_SUNN, 0), mkRoseSprite(PAL_SUNN, 1)] };
     const fk = flyK(t), list = [];
     for (const V of VINE) {
-      const age = t - V.t; if (age < .05) continue;
-      const wk = wedW(V.t), a = 1 - ss(.65, 1, fk) * wk; if (a < .02) continue;
+      const age = t - V.t; if (age < .05 || t > V.tb + .3) continue;
+      const wk = wedW(V.t), a = (1 - ss(.65, 1, fk) * wk) * (1 - ss(V.tb, V.tb + .25, t)); if (a < .02) continue;
       let q = V.p; if (xf && wk > 0) q = lv(q, xf(q), wk);
       const sp = proj(q); if (!sp) continue;
-      list.push([sp, V, E(clamp((age - .05) / 1.3)), a]);
+      // 先是小花苞，到下一拍「啪」地开：带一点回弹
+      const d = t - V.open, pop = d < 0 ? .3 * ss(0, .6, age) : Math.min(1.12, .3 + .82 * EO(clamp(d / .35))) - .12 * ss(.35, .7, d);
+      list.push([sp, V, clamp(pop, 0, 1.12), a, d >= 0 ? 1 : 0, 1 + .5 * ss(V.tb - .15, V.tb, t)]);
     }
     list.sort((x, y) => y[0][2] - x[0][2]);
-    for (const [sp, V, g, a] of list) {
-      const sz = clamp(FF * V.s * 1.5 / sp[2], 5, 70) * (.3 + .7 * g) * (1 + .06 * drums(t)), ob = ss(.25, .8, g);
+    for (const [sp, V, g, a, opened, swell] of list) {
+      const sz = clamp(FF * V.s * 1.5 / sp[2], 5, 70) * g * swell * (1 + .06 * drums(t)), ob = opened ? ss(0, .5, g - .3) : 0;
       ctx.save(); ctx.translate(sp[0], sp[1]); ctx.rotate((V.ph - PI) * .25);
       for (const [set, w] of [[ROSE_SPR.p, 1 - nk], [ROSE_SPR.n, nk]]) {
         if (w < .01) continue;
@@ -1211,6 +1271,7 @@ function render(t) {
     }
     ctx.globalAlpha = 1;
   }
+  if (t > BURST0 - .1 && t < 207) drawPetals(t, xf, nk);
   drawBeads(G_I, BEADS_I, tt, inkC, goldC); drawBeads(G_S, BEADS_S, tt, sunC, goldC);
   drawPulses(G_I, tt, goldC); drawPulses(G_S, tt, mixC(sunC, LIGHT, .5));
   // ===== 分段加料 =====
