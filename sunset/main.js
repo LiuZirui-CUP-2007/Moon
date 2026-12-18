@@ -495,28 +495,22 @@ const sunObjT = t => ({ c: [X0 + 2.6 * clamp(t - 248.36, 0, 22.72) + 6, lerp(9, 
 function inkT(t) { const u = t - 248.36; return [X0 + 2.6 * u, .05 + .75 * ecgMel(t), Z0 + 3 * Math.sin(.35 * u)]; }
 // 白头偕老：回望段橙线不再绕日，贴着海面走在墨线身旁，两条线踩着同一段旋律并肩平行
 function sunT(t) { const i = inkT(t); return [i[0], i[1], i[2] + 1.5]; }
+// 主歌复现：镜头跟着两条线走；第二句一起（265.43）镜头就停在那里，此前几秒慢慢转到两条线身后
+const END_TS = 265.43;
+function camT(t) {
+  const ink = t < 248.36 ? lv(pairR(t).ink, inkT(248.36), E(P(t, 244.36, 248.36))) : inkT(t), k = E(P(t, END_TS - 6, END_TS));
+  const yw = lerp(.5 * Math.sin(.2 * (t - 248.36) + 1), 1.12, k);
+  return { p: add(ink, [-1.5 - 9.5 * Math.sin(yw), lerp(1.5, 1.9, k), -9.5 * Math.cos(yw)]), q: add(ink, lv([3, .9, 10], [10, .7, 3.2], k)) };
+}
 function sT(t) {
   const ink = t < 248.36 ? lv(pairR(t).ink, inkT(248.36), E(P(t, 244.36, 248.36))) : inkT(t);
   const sun = t < 248.36 ? lv(pairR(t).sun, sunT(248.36), E(P(t, 244.36, 248.36))) : sunT(t);
-  const yw = .5 * Math.sin(.2 * (t - 248.36) + 1);
-  return st0({ ink, sun, cam: { p: add(ink, [-1.5 - 9.5 * Math.sin(yw), 1.5, -9.5 * Math.cos(yw)]), q: add(ink, [3, .9, 10]) }, so: sunObjT(t), warm: lerp(.5, .8, P(t, 248, 271)), tl: 40 });
+  return st0({ ink, sun, cam: camT(Math.min(t, END_TS)), so: sunObjT(t), warm: lerp(.5, .8, P(t, 248, 271)), tl: 40 });
 }
-// U 终章：两条线在海面相遇、打一个结；镜头缓缓退远
-const KP = add(inkT(271.08), [1.6, .25, 4.2]);
-// 终章：镜头定住；两条线汇成一个结，彼此绕着，一路向远处的夜空走去，越走越小，最后成了天上的一颗星
-const END_D = nrm([.62, .24, 1]), END_E1 = nrm(cross(END_D, [0, 1, 0])), END_E2 = cross(END_E1, END_D);
-const END_CAM = (() => { const p = add(KP, [-3.5, 1.4, -6.5]); return { p, q: add(p, mul(nrm(add(mul(nrm(sub(KP, p)), 1.5), END_D)), 10)) }; })();
-const endS = t => Math.max(0, t - 273.4);
-const endC = t => { const s = endS(t); return add(KP, mul(END_D, 1.1 * (Math.exp(1.2 * s) - 1) + .6 * s)); };
+// 终章：镜头不动，两条线照原样往前走，越走越远，最后远成一颗星
+const endC = t => lv(inkT(t), sunT(t), .5);
 function sU(t) {
-  const so = sunObjT(t), k = E(P(t, 271.08, 273.4));
-  let ink = lv(inkT(271.08 + (t - 271.08) * .5), KP, k);
-  let sun = lv(sunT(271.08 + (t - 271.08) * .5), KP, k); // 橙线从墨线身旁直接汇过去打结，不再从太阳上落下
-  if (t > 273.4) {
-    const s = endS(t), w = TAU / 1.5 * s, r = .38 * ss(0, .5, s), c = endC(t), o = v => add(c, add(mul(END_E1, v[0]), mul(END_E2, v[1])));
-    ink = o([r * Math.cos(w + PI), r * Math.sin(w + PI)]); sun = o([r * Math.cos(w), r * Math.sin(w)]);
-  }
-  return st0({ ink, sun, cam: END_CAM, so, warm: .9, tl: 40 });
+  return st0({ ink: inkT(t), sun: sunT(t), cam: camT(END_TS), so: sunObjT(t), warm: .9, tl: 40 });
 }
 const SECT = [
   [0, 0, sA], [6.45, 1.2, sB], [23.212, 1.4, sC], [35.042, .3, sD], [46.471, 1.0, sE],
@@ -630,7 +624,6 @@ for (const t of bdT) {
 }
 for (const r of accDrum) RINGS.push({ t: r[0], c: WC, e1: [1, 0, 0], e2: [0, 1, 0], R0: 3.5, R: 16, dur: 2.2, o: .45 * r[2] / 127, col: 'g' });
 for (const t of deepT) { RIP.push({ t, c: [WC[0], 0, WC[2]], R: 40, dur: 9, o: .6, n: 3, col: 'v' }); RINGS.push({ t, c: WC, e1: [1, 0, 0], e2: [0, 0, 1], R0: SPH, R: 30, dur: 7, o: .6, col: 'g', w: 2.4 }); }
-RIP.push({ t: 273.4, c: [KP[0], 0, KP[2]], R: 6, dur: 5, o: .6, n: 4, col: 's' });
 RIP.sort((a, b) => a.t - b.t); RINGS.sort((a, b) => a.t - b.t);
 let RIPt = RIP.map(r => r.t); const RINGt = RINGS.map(r => r.t);
 // 水面银光
@@ -1150,7 +1143,6 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
       const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am *= 1 - .7 * ss(.25, 1, flyK(t)) * k; }
     }
     if (tau > 201.2 && tau < 203.2) am *= ss(202.8, 203.3, tau);
-    if (t > 273.4) am *= tau > 273.4 ? Math.exp(-(t - tau) / 1.1) : 1 - ss(273.8, 275.6, t); // 终章：海面上的旧线淡去，只剩两颗光点拖着短尾走远 // 离开浑天仪到落回海面这一段不画：两支笔从海面重新出发
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
     // 开头绕日：远处太阳按地平线（视线高度）裁切，橙线圈沉到地平线以下的那一截同样看不见
     if (A === HS && tau < 35.1 && CAM) { const k = horizonK(w); if (k < 1) am *= k; }
@@ -1853,6 +1845,7 @@ function render(t) {
   // 双向奔赴：两条线各执一边，中间铺开一条红毯——丝绒的深红，边上压暗、中间起绒光；顺着走向用细纤维一缕缕画，不再一块块拼
   // 每一拍一道光泽从笔尖扫回去；心跳同步时两边亮起金边；两线开始盘旋就从中间收拢回两条线
   if (t > 120.76 && t < 133.9) {
+    const RG = .04 + .96 * E(P(t, 120.86, 121.6)); // 先在中间闪光，再从中间向两头展开（卷筒和毯面一起）
     const T0 = 120.76, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
     const beats = []; for (let j = bs(beatT, t); j >= 0 && beatT[j] > T0 - .1; j--) if (beatT[j] < 132.6 && t - beatT[j] < 2.5) beats.push(beatT[j]);
     for (let tau = T0; ; tau = Math.min(T1, tau + 1 / 30)) {
@@ -1860,7 +1853,7 @@ function render(t) {
       const a = sm(HIc), b = sm(HSc), A = proj(lv(a, b, .04)), B = proj(lv(b, a, .04));
       let f = 1; if (A && B) { const m = lv(a, b, .5), tg = sub(lv(sm(HIc, .12), sm(HSc, .12), .5), m), n = nrm(cross(sub(b, a), tg)); f = lerp(.58, 1, ss(-.25, .25, -dot(n, nrm(sub(CAM.p, m))))); }
       let sh = 0; for (const bb of beats) { const c = t - (t - bb) * 7; sh += Math.exp(-(((tau - c) / .35) ** 2)) * Math.exp(-(t - bb) / .9); }
-      S.push(A && B ? { A, B, a3: a, b3: b, tau, gw: 1, f, sh: Math.min(1, sh), sync: 1 } : null); // 一出来就是整幅、带金边
+      S.push(A && B ? { A, B, a3: a, b3: b, tau, gw: RG, f, sh: Math.min(1, sh), sync: 1 } : null); // 一出来就是整幅、带金边
       if (tau >= T1) break;
     }
     const fm = (f, sd) => close > 0 ? (sd ? f * (1 - close) : 1 - (1 - f) * (1 - close)) : f;
@@ -1901,9 +1894,9 @@ function render(t) {
     ctx.restore();
     }
     // 卷轴：还没铺开的毯子卷成一卷，横在两支笔之间往前滚，滚过的地方摊平；越滚越细，最后收进笔尖。出场那一拍金光一闪
-    const ra0 = (1 - ss(132.1, 132.7, t)) * (1 - close), ra = Math.min(1, ra0 * 3);
-    if (ra0 > .01) {
-      const SL = S.filter(Boolean), sl = SL[SL.length - 1], mid = tau => lv(atC(HIc, tau), atC(HSc, tau), .5), a3 = sl ? sl.a3 : atC(HIc, T1), b3 = sl ? sl.b3 : atC(HSc, T1), A3 = lv(a3, b3, .04), B3 = lv(b3, a3, .04); // 卷筒贴着毯子最前沿（和毯边用同一套平滑）
+    const ra0 = (1 - ss(132.1, 132.7, t)) * (1 - close) * ss(120.8, 121.15, t), ra = Math.min(1, ra0 * 3);
+    if (ra0 > .01 || (t > T0 && t < 121.5)) {
+      const SL = S.filter(Boolean), sl = SL[SL.length - 1], mid = tau => lv(atC(HIc, tau), atC(HSc, tau), .5), a3 = sl ? sl.a3 : atC(HIc, T1), b3 = sl ? sl.b3 : atC(HSc, T1), A3 = lv(lv(a3, b3, .5), lv(a3, b3, .04), RG), B3 = lv(lv(a3, b3, .5), lv(b3, a3, .04), RG); // 卷筒贴着毯子最前沿（和毯边用同一套平滑）
       const ax = nrm(sub(B3, A3)), fw0 = sub(mid(T1), mid(T1 - .2)), fwp = nrm(sub(fw0, mul(ax, dot(fw0, ax))));
       let n = cross(fwp, ax); if (n[1] < 0) n = mul(n, -1);
       const pr = P(t, T0, 132.5), R = lerp(.36, .1, Math.sqrt(pr)) * (.15 + .85 * ra), ph = -2.8 * (t - T0) / ((.36 + R) / 2);
