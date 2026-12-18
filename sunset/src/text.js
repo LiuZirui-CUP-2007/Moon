@@ -87,8 +87,8 @@ function drawLyrics(c, t, tc) {
     if (t >= a && t < b) { const k = P(t, a, b); c.fillStyle = rgba(SUN, .85 * alpha); c.beginPath(); c.arc(x0 + sz * .82, y0 + k * (s.length - 1) * sz * 1.3, 2.6, 0, TAU); c.fill(); }
   }
 }
-function drawTitle(c, a) {
-  vtext(c, '落日亲吻银光海', 470, 200, 74, [43, 40, 44], a, BRUSH, 1.08); seal(c, 400, 760, 62, a * .95);
+function drawTitle(c, a, nt = 0) {
+  vtext(c, '落日亲吻银光海', 470, 200, 74, mixC([43, 40, 44], [246, 240, 232], nt), a, BRUSH, 1.08); seal(c, 400, 760, 62, a * .95);
 }
 function drawText(c, t, st) {
   const tc = mixC([58, 52, 48], [250, 242, 230], st.night);
@@ -99,7 +99,7 @@ function drawText(c, t, st) {
   const ta = (1 - ss(5.2, 6.3, t)) * ss(.4, 1.6, t);
   if (ta > .01) drawTitle(c, ta);
   const fa = ss(273.2, 276, t);
-  if (fa > .01) drawTitle(c, fa);
+  if (fa > .01) drawTitle(c, fa, st.night);
 }
 // 歌词面板
 {

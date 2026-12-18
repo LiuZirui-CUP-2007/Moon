@@ -5,7 +5,7 @@ const GLX = (() => {
   if (!gl) return null;
   const VS = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
   const FS = `precision highp float;
-uniform vec2 uRes, uOff; uniform float uK, uFF, uT, uFlare, uFade;
+uniform vec2 uRes, uOff; uniform float uK, uFF, uT, uFlare, uFade, uN, uStar;
 uniform vec3 uP, uF, uR, uU, uSun; uniform float uCr, uSr, uSunR, uSunV; uniform vec2 uSunS;
 const float W = 1920., H = 1080.;
 float h21(vec2 p){ p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
@@ -34,6 +34,25 @@ vec3 flare(vec2 X, vec2 S, float v, float t){
   }
   return c * v;
 }
+// 夜空：两层星（密的暗星 + 稀的亮星），按 uStar 依次点亮；一条淡淡的银河
+float gCl = 0.;
+vec3 starL(vec3 d, float sc, float dens, float bmax, float seed){
+  float u = atan(d.z, d.x), v = asin(clamp(d.y, -1., 1.));
+  vec2 g = vec2(u, v) * sc, c = floor(g); float h = h21(c + seed); if (h > dens) return vec3(0.);
+  vec2 ce = c + .25 + .5 * vec2(h21(c + seed + 3.1), h21(c + seed + 7.7));
+  vec2 dd = (g - ce) / sc; dd.x *= cos(v); float r = length(dd) * uFF;
+  float b = bmax * (.25 + .75 * pow(h21(c + seed + 5.3), 3.)), rk = h21(c + seed + 11.3) * .75 + (1. - b / bmax) * .25;
+  float on = smoothstep(rk, rk + .03, uStar), tw = .75 + .25 * sin(uT * (2. + 5. * h21(c + 9.)) + h * 40.);
+  float sz = .7 + 1.1 * b / bmax;
+  vec3 col = mix(vec3(.75, .85, 1.), vec3(1., .9, .78), h21(c + seed + 2.2));
+  return col * b * tw * on * (exp(-r * r / (sz * sz)) + .15 * exp(-r / (3. * sz)));
+}
+vec3 stars(vec3 d){
+  vec3 c = starL(d, 120., .28, 1.1, 0.) + starL(d, 34., .35, 3.2, 17.);
+  vec3 nm = normalize(vec3(.55, .42, -.72)); float bd = dot(d, nm);
+  float mw = exp(-bd * bd * 30.) * smoothstep(.3, .8, fbm(vec2(atan(d.z, d.x) * 5., asin(clamp(d.y, -1., 1.)) * 9.) + 3.));
+  return c + vec3(.07, .08, .14) * mw * smoothstep(.2, .9, uStar);
+}
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 vec3 sky(vec3 d, vec3 s, bool clouds){
   float e = d.y, cs = max(dot(d, s), 0.);
@@ -49,7 +68,13 @@ vec3 sky(vec3 d, vec3 s, bool clouds){
     float n = fbm(q * vec2(1., 2.2)), m = smoothstep(.48, .78, n) * smoothstep(.004, .05, e) * (1. - smoothstep(.35, .7, e));
     float lit = pow(cs, 4.), rim = smoothstep(.55, .9, n) ;
     vec3 cc = mix(vec3(.34, .22, .36), vec3(1.5, .62, .32), .25 + .75 * lit) * (1. - .35 * rim) + vec3(1.6, .9, .45) * pow(cs, 24.) * (1. - rim) * 1.2;
-    c = mix(c, cc, m * .85);
+    c = mix(c, cc, m * .85); gCl = m;
+  }
+  if (uN > 0.) {
+    float ag = pow(hz, 1.6) * pow(az, 3.) ;
+    vec3 cn = mix(vec3(.006, .01, .032), vec3(.045, .055, .12), exp(-max(e, 0.) * 4.)) + vec3(.4, .13, .1) * ag * (1. - smoothstep(.5, 1., uN)) + vec3(.07, .04, .09) * ag;
+    cn = mix(cn, vec3(.025, .028, .05) + vec3(.05, .03, .05) * ag, gCl * .85);
+    c = mix(c, cn, uN);
   }
   return c;
 }
@@ -66,8 +91,9 @@ void main(){
     float disc = 1. - smoothstep(sr * .97, sr * 1.01, ang);
     vec3 dc = mix(vec3(3.2, 1.55, .55), vec3(2.4, .62, .2), smoothstep(0., sr, ang) * .8 + .3 * (1. - smoothstep(0., .04, s.y)));
     col = mix(col, dc, disc);
-    col += vec3(2., .9, .4) * exp(-ang / (sr * (1.2 + 3. * uFlare))) * (.25 + 2.5 * uFlare);
-    float hb = exp(-abs(d.y) * 220.) * .35; col += vec3(1.3, .55, .3) * hb * (.4 + .6 * pow(max(dot(normalize(vec3(d.x, 0, d.z)), normalize(vec3(s.x, 0, s.z))), 0.), 6.));
+    col += vec3(2., .9, .4) * exp(-ang / (sr * (1.2 + 3. * uFlare))) * (.25 + 2.5 * uFlare) * (1. - .9 * uN);
+    if (uN > 0.) col += stars(d) * uN * (1. - gCl);
+    float hb = exp(-abs(d.y) * 220.) * .35 * (1. - .85 * uN); col += vec3(1.3, .55, .3) * hb * (.4 + .6 * pow(max(dot(normalize(vec3(d.x, 0, d.z)), normalize(vec3(s.x, 0, s.z))), 0.), 6.));
   } else {
     float tt = -uP.y / d.y; vec3 p = uP + d * tt; float dist = tt;
     float lod = 1. / (1. + dist * .018);
@@ -81,13 +107,13 @@ void main(){
     vec3 n = normalize(vec3(-g.x, 1., -g.y));
     vec3 r = reflect(d, n); r.y = abs(r.y) + .002;
     float fres = .02 + .98 * pow(1. - max(dot(n, -d), 0.), 5.);
-    vec3 deep = vec3(.025, .03, .075) + vec3(.16, .06, .06) * exp(-abs(d.y) * 6.);
+    vec3 deep = (vec3(.025, .03, .075) + vec3(.16, .06, .06) * exp(-abs(d.y) * 6.)) * (1. - .7 * uN);
     vec3 rc = sky(r, s, true);
-    col = mix(deep, rc, clamp(fres, 0., 1.));
+    col = mix(deep, rc, clamp(fres, 0., 1.)); if (uN > 0.) col += stars(r) * uN * .5 * (1. - gCl) * clamp(fres * 3., 0., 1.);
     float sp = pow(max(dot(r, s), 0.), 900.) * 60. + pow(max(dot(r, s), 0.), 120.) * 4.;
     vec2 gq = p.xz * 3.1; float gn = vn(mat2(.8, .6, -.6, .8) * gq * vec2(1., 2.6) + uT * .9) * vn(mat2(.6, -.8, .8, .6) * gq * vec2(1.3, 3.1) - uT * 1.1);
     float gk = smoothstep(.0, .5, lod * lod * 2.), glint = mix(.12, smoothstep(.25, .7, gn), gk) * pow(max(dot(r, s), 0.), 30.) * 3.6;
-    col += vec3(2.2, 1.15, .55) * (sp + glint) * (.6 + .4 * lod);
+    col += vec3(2.2, 1.15, .55) * (sp + glint) * (.6 + .4 * lod) * (1. - uN);
     vec3 hzc = sky(normalize(vec3(d.x, .0, d.z)), s, false);
     col = mix(col, hzc, 1. - exp(-dist * .0045));
   }
@@ -106,21 +132,21 @@ void main(){
   gl.useProgram(pr);
   const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const n of ['uRes', 'uOff', 'uK', 'uFF', 'uT', 'uFlare', 'uFade', 'uP', 'uF', 'uR', 'uU', 'uSun', 'uCr', 'uSr', 'uSunR', 'uSunV', 'uSunS']) U[n] = gl.getUniformLocation(pr, n);
+  const U = {}; for (const n of ['uRes', 'uOff', 'uK', 'uFF', 'uT', 'uFlare', 'uFade', 'uP', 'uF', 'uR', 'uU', 'uSun', 'uCr', 'uSr', 'uSunR', 'uSunV', 'uSunS', 'uN', 'uStar']) U[n] = gl.getUniformLocation(pr, n);
   let on = true, gdpr = 1;
   return {
     clear() { if (!on) return; gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(.055, .051, .047, 1); gl.clear(gl.COLOR_BUFFER_BIT); on = false; },
-    draw(t, so, nk, flare) {
+    draw(t, so, nk, flare, ng = 0, sk = 0) {
       on = true;
       const k = scale * gdpr, vx = Math.round(ox * gdpr), vw = Math.round(W * k), vh = Math.round(H * k), vy = glc.height - Math.round(oy * gdpr) - vh;
       gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(.055, .051, .047, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.viewport(vx, vy, vw, vh);
       gl.uniform2f(U.uOff, vx, vy); gl.uniform1f(U.uK, k); gl.uniform1f(U.uFF, FF); gl.uniform1f(U.uT, t);
-      gl.uniform1f(U.uFlare, flare); gl.uniform1f(U.uFade, nk);
+      gl.uniform1f(U.uFlare, flare); gl.uniform1f(U.uFade, nk); gl.uniform1f(U.uN, ng); gl.uniform1f(U.uStar, sk);
       gl.uniform3fv(U.uP, CAM.p); gl.uniform3fv(U.uF, CAM.f); gl.uniform3fv(U.uR, CAM.r); gl.uniform3fv(U.uU, CAM.u);
       gl.uniform1f(U.uCr, CAM.cr); gl.uniform1f(U.uSr, CAM.sr); gl.uniform3fv(U.uSun, so.c); gl.uniform1f(U.uSunR, so.r);
       const q = proj(so.c); let v = 0;
-      if (q) { const m = Math.min(q[0] + 200, W + 200 - q[0], q[1] + 200, H + 200 - q[1]); v = clamp(m / 300) * (1 + 1.6 * flare); }
+      if (q) { const m = Math.min(q[0] + 200, W + 200 - q[0], q[1] + 200, H + 200 - q[1]), el = (so.c[1] - CAM.p[1]) / Math.hypot(so.c[0] - CAM.p[0], so.c[2] - CAM.p[2]); v = clamp(m / 300) * (1 + 1.6 * flare) * clamp((el + .02) / .05); }
       gl.uniform2f(U.uSunS, q ? q[0] : -1e4, q ? q[1] : -1e4); gl.uniform1f(U.uSunV, v);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
