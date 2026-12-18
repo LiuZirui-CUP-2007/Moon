@@ -14,15 +14,15 @@
 html,body{margin:0;height:100%;background:#0e0d0c;overflow:hidden;font:15px/1.5 "Noto Serif SC","Songti SC",serif;color:#efe8da}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:default}
 body.idle canvas{cursor:none}
-#gate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(14,13,12,.28);transition:opacity .8s}
+#gate{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(14,13,12,.28);transition:opacity .8s}
 #gate.gone{opacity:0;pointer-events:none}
-#gate h1{margin:0;font:400 clamp(44px,7vw,92px)/1.05 "Ma Shan Zheng","STKaiti","KaiTi",serif;color:#2b2a2e;letter-spacing:.08em;writing-mode:vertical-rl;text-shadow:0 0 30px rgba(239,232,218,.9)}
+#gate h1{margin:0;font:400 clamp(30px,min(7vw,8.5vh),92px)/1.05 "Ma Shan Zheng","STKaiti","KaiTi",serif;color:#2b2a2e;letter-spacing:.08em;writing-mode:vertical-rl;text-shadow:0 0 30px rgba(239,232,218,.9)}
 #go{font:600 17px "Noto Serif SC",serif;padding:12px 34px;min-height:44px;border:0;border-radius:2px;background:#b8432a;color:#fbf5ea;cursor:pointer;letter-spacing:.3em}
 #go:disabled{background:#8d8478;cursor:progress}
 #go:focus-visible{outline:2px solid #2b2a2e;outline-offset:3px}
 #tip{color:#5a534a;font-size:13px;text-align:center;text-shadow:0 0 12px #efe8da}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:14px 22px 16px;background:linear-gradient(transparent,rgba(10,9,8,.72));display:flex;align-items:center;gap:14px;opacity:0;transition:opacity .4s}
-body.show #bar{opacity:1}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:14px 22px 16px;background:linear-gradient(transparent,rgba(10,9,8,.72));display:flex;align-items:center;gap:14px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:4}
+body.show.started #bar{opacity:1;pointer-events:auto}
 #bar button{background:none;border:0;color:#efe8da;font:600 15px "Noto Serif SC",serif;min-width:44px;min-height:36px;cursor:pointer}
 #track{position:relative;flex:1;height:22px;cursor:pointer}
 #track i{position:absolute;top:10px;left:0;right:0;height:2px;background:rgba(239,232,218,.25)}
