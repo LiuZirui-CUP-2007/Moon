@@ -563,6 +563,7 @@ let ROSE_SPR = null;
 const BURST0 = 172.3, BURST_W = .9, PETAL_N = 40;
 let PETALS_H = [];
 function initPetals() {
+  const DIA_B = add(ringA(PI / 2), [0, 0, BW / 2]), DIA_T0 = (() => { const t0 = 173 + 5.3 * Einv(.5); return beatT[Math.min(beatT.length - 1, bs(beatT, t0) + 1)]; })();
   const nb = t => { const i = bs(beatT, t); return beatT[Math.min(beatT.length - 1, i + 1)] || t; };
   const dummy = { c: [0, 0, 0], r: 1 };
   // 心上第 u 处被笔画到的时刻（u = π·E(P(t,173,178.3)) 的反函数）
@@ -575,10 +576,15 @@ function initPetals() {
     for (let j = 0; j < PETAL_N; j++) {
       const id = i * PETAL_N + j, h = k => hash(id * 13.17 + k * 7.31);
       // 花瓣汇向两枚戒带：笔描到哪里，那里的花瓣就落下、化进戒圈
+      // 钻戒那一半的花瓣不落在戒圈上，全部聚到钻石上，钻石亮出来的那一拍正好聚齐
       const onA = h(1) < .5, k = h(2), u = -PI / 2 + (onA ? 1 : -1) * TAU * E(k), w = BW * h(3), jr = (h(4) - .5) * .18;
-      const T = onA ? add(ringA(u), [jr * Math.cos(u), jr * Math.sin(u), w]) : add(ringB(u), [jr * Math.cos(u), w, jr * Math.sin(u)]);
+      let T, L;
+      if (onA) {
+        const hh = lerp(-.34, 1.04, h(5) ** .8), r = (hh < .66 ? 1.05 * (hh + .34) : lerp(1.05, .58, (hh - .66) / .38)) * (.75 + .25 * h(16)), a = TAU * h(3);
+        T = add(DIA_B, [r * Math.cos(a), hh, r * Math.sin(a)]); L = DIA_T0 - .25 + .45 * h(10);
+      } else { T = add(ringB(u), [jr * Math.cos(u), w, jr * Math.sin(u)]); L = 173 + 5.3 * k + .25 + .5 * h(10); }
       const dir = nrm([h(6) - .5, h(7) - .3, h(8) - .5]);
-      PETALS_H.push({ b: V.tb + .05 * h(9), p0: V.pb, T, L: Math.max(V.tb + 1.2, 173 + 5.3 * k + .25 + .5 * h(10)), dir, sp: 1.6 + 2.2 * h(11), h0: h(12), h1: h(13), h2: h(14), sz: .11 + .07 * h(15), shade: (id * 7) % 3 });
+      PETALS_H.push({ b: V.tb + .05 * h(9), p0: V.pb, T, L: Math.max(V.tb + 1.2, L), dir, sp: 1.6 + 2.2 * h(11), h0: h(12), h1: h(13), h2: h(14), sz: .11 + .07 * h(15), shade: (id * 7) % 3 });
     }
   });
 }
@@ -1521,7 +1527,7 @@ function render(t) {
       const a = sm(HIc), b = sm(HSc), A = proj(lv(a, b, .04)), B = proj(lv(b, a, .04));
       let f = 1; if (A && B) { const m = lv(a, b, .5), tg = sub(lv(sm(HIc, .12), sm(HSc, .12), .5), m), n = nrm(cross(sub(b, a), tg)); f = lerp(.58, 1, ss(-.25, .25, -dot(n, nrm(sub(CAM.p, m))))); }
       let sh = 0; for (const bb of beats) { const c = t - (t - bb) * 7; sh += Math.exp(-(((tau - c) / .35) ** 2)) * Math.exp(-(t - bb) / .9); }
-      S.push(A && B ? { A, B, tau, gw: ss(T0, T0 + .6, tau), f, sh: Math.min(1, sh), sync: ss(128, 132, tau) } : null);
+      S.push(A && B ? { A, B, tau, gw: 1, f, sh: Math.min(1, sh), sync: 1 } : null); // 一出来就是整幅、带金边
       if (tau >= T1) break;
     }
     const fm = (f, sd) => close > 0 ? (sd ? f * (1 - close) : 1 - (1 - f) * (1 - close)) : f;
