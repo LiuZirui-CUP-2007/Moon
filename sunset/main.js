@@ -901,6 +901,11 @@ function ribbonPal(dark, light, sheen) {
   }
   return { cache };
 }
+function heartPath(r) { // 以 (0,0) 为中心、宽约 2r 的小爱心
+  ctx.beginPath(); ctx.moveTo(0, r * .75);
+  ctx.bezierCurveTo(-r * 1.25, -r * .05, -r * .7, -r * 1.05, 0, -r * .45);
+  ctx.bezierCurveTo(r * .7, -r * 1.05, r * 1.25, -r * .05, 0, r * .75); ctx.closePath();
+}
 function drawPetals(t, xf, nk) {
   const fk = flyK(t), list = [];
   const PC = [0, 1, 2].map(i => mixC(PAL_SUN[i], PAL_SUNN[i], nk));
@@ -926,8 +931,17 @@ function drawPetals(t, xf, nk) {
     const flip = landed ? .62 : .3 + .7 * Math.abs(Math.sin(dt * (4 + 3 * q.h2) + q.h1 * 9));
     let c = PC[q.shade]; if (fk > 0) c = mixC(c, mixC(GOLDN, LIGHT, .5), fk);
     ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr); ctx.translate(s[0], s[1]); ctx.rotate(spin);
-    ctx.fillStyle = rgba(c, .95 * a); ctx.beginPath(); ctx.ellipse(0, 0, px, px * .62 * flip, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = rgba(mixC(c, LIGHT, .45), .55 * a); ctx.beginPath(); ctx.ellipse(-px * .25, -px * .12 * flip, px * .45, px * .22 * flip, 0, 0, TAU); ctx.fill();
+    // 落到心上的花瓣变成一颗颗朝向镜头的小爱心：大心转到侧面时，看到的仍是小爱心
+    const m = ss(.55, 1, k);
+    if (m < 1) {
+      ctx.fillStyle = rgba(c, .95 * a * (1 - m)); ctx.beginPath(); ctx.ellipse(0, 0, px, px * .62 * flip, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba(mixC(c, LIGHT, .45), .55 * a * (1 - m)); ctx.beginPath(); ctx.ellipse(-px * .25, -px * .12 * flip, px * .45, px * .22 * flip, 0, 0, TAU); ctx.fill();
+    }
+    if (m > 0) {
+      ctx.rotate(-spin + (q.h0 - .5) * .5 * (1 - m * .6)); const hs = px * (.9 + .25 * m) * (1 + .1 * drums(t)) * (.8 + .4 * m * q.h2);
+      heartPath(hs); ctx.fillStyle = rgba(c, .97 * a * m); ctx.fill(); ctx.strokeStyle = rgba(mixC(c, PC[0], .6), .7 * a * m); ctx.lineWidth = .6; ctx.stroke();
+      ctx.fillStyle = rgba(mixC(c, LIGHT, .55), .6 * a * m); ctx.beginPath(); ctx.ellipse(-hs * .32, -hs * .28, hs * .2, hs * .12, -.6, 0, TAU); ctx.fill();
+    }
   }
   ctx.restore();
   // 铺好的心在黄昏里透光
