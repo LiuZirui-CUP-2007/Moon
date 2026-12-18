@@ -530,6 +530,7 @@ function buildTextures() {
     for (let i = 0; i < 26; i++) { const y = 120 + (rnd() - .4) * 70, x0 = 60 + rnd() * 200, l = 120 + rnd() * 260; g.lineWidth = .6 + rnd() * 1.4; g.beginPath(); g.moveTo(x0, y); g.bezierCurveTo(x0 + l * .3, y - 4 + rnd() * 8, x0 + l * .7, y - 4 + rnd() * 8, x0 + l, y + rnd() * 6 - 3); g.stroke(); }
     CLOUD.push(c);
   }
+  if (GLX) { night = null; return; } // 有 WebGL 时不需要夜景贴图，省一张整屏画布的内存
   night = mkCanvas(pw, ph); const n = night.getContext('2d');
   const g = n.createLinearGradient(0, 0, 0, ph); g.addColorStop(0, '#0f1426'); g.addColorStop(.55, '#1d2541'); g.addColorStop(.7, '#2a3152'); g.addColorStop(1, '#141a2e');
   n.fillStyle = g; n.fillRect(0, 0, pw, ph);
@@ -542,7 +543,7 @@ function resize() {
   cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
   scale = Math.min(cw / W, ch / H); ox = (cw - W * scale) / 2; oy = (ch - H * scale) / 2;
   buildTextures(); lastT = -1;
-  if (GLX) GLX.resize(cv.width, cv.height);
+  if (GLX) GLX.resize(cw, ch);
 }
 // ---------- 电影感黄昏：WebGL 天空、云、海面（在线条层下面，用同一个相机） ----------
 const glc = document.getElementById('gl');
@@ -653,12 +654,12 @@ void main(){
   const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
   const U = {}; for (const n of ['uRes', 'uOff', 'uK', 'uFF', 'uT', 'uFlare', 'uFade', 'uP', 'uF', 'uR', 'uU', 'uSun', 'uCr', 'uSr', 'uSunR', 'uSunV', 'uSunS']) U[n] = gl.getUniformLocation(pr, n);
-  let on = true;
+  let on = true, gdpr = 1;
   return {
     clear() { if (!on) return; gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(.055, .051, .047, 1); gl.clear(gl.COLOR_BUFFER_BIT); on = false; },
     draw(t, so, nk, flare) {
       on = true;
-      const k = scale * dpr, vx = Math.round(ox * dpr), vw = Math.round(W * k), vh = Math.round(H * k), vy = glc.height - Math.round(oy * dpr) - vh;
+      const k = scale * gdpr, vx = Math.round(ox * gdpr), vw = Math.round(W * k), vh = Math.round(H * k), vy = glc.height - Math.round(oy * gdpr) - vh;
       gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(.055, .051, .047, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.viewport(vx, vy, vw, vh);
       gl.uniform2f(U.uOff, vx, vy); gl.uniform1f(U.uK, k); gl.uniform1f(U.uFF, FF); gl.uniform1f(U.uT, t);
@@ -670,7 +671,7 @@ void main(){
       gl.uniform2f(U.uSunS, q ? q[0] : -1e4, q ? q[1] : -1e4); gl.uniform1f(U.uSunV, v);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    resize(w, h) { glc.width = w; glc.height = h; on = true; }
+    resize(cw, ch) { gdpr = Math.min(dpr, 1.5); glc.width = Math.round(cw * gdpr); glc.height = Math.round(ch * gdpr); on = true; }
   };
 })();
 const INK = [38, 34, 33], INKN = [214, 220, 234], SUN = [196, 70, 44], SUNN = [220, 72, 74], GOLD = [196, 150, 78], GOLDN = [238, 204, 140], SILV = [150, 156, 166], SILVN = [218, 226, 240];
@@ -1282,7 +1283,10 @@ function toggle() { if (playing) pause(); else play(pausedAt >= DUR - .1 ? 0 : p
 function seek(t) { if (playing) play(t); else { pausedAt = clamp(t, 0, DUR); lastT = -1; } }
 let toastT = 0; function say(s) { toast.textContent = s; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 1200); }
 
+// iPhone / iPad：整首解码要一百多 MB 内存，Safari 容易解码后卡死或崩溃；直接用 <audio> 流式播放，也不受静音键影响
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 async function load() {
+  if (IOS) { useElement(); go.disabled = false; go.textContent = '播 放'; return; }
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   } catch (e) { actx = new (window.AudioContext || window.webkitAudioContext)(); }
@@ -1292,7 +1296,7 @@ async function load() {
     for (; ;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; go.textContent = total ? `载入中 ${Math.round(got / total * 100)}%` : `载入中 ${(got / 1048576).toFixed(1)} MB`; }
     const ab = new Uint8Array(got); let o = 0; for (const p of parts) { ab.set(p, o); o += p.length; }
     go.textContent = '解码中';
-    buf = await new Promise((ok, no) => { const r = actx.decodeAudioData(ab.buffer, ok, no); if (r && r.then) r.then(ok, no); });
+    buf = await Promise.race([new Promise((ok, no) => { const r = actx.decodeAudioData(ab.buffer, ok, no); if (r && r.then) r.then(ok, no); }), new Promise((_, no) => setTimeout(() => no(new Error('decode timeout')), 25000))]);
     // 若解码器保留了 AAC 编码器起始帧（约 2112 采样），时间零点后移
     const frames = buf.length * 48000 / buf.sampleRate, extra = frames - S.valid_frames;
     lead = extra > 1800 ? 2112 / 48000 : 0;
@@ -1307,10 +1311,11 @@ const SILENT = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AA
 function useElement() {
   if (src) { src.onended = null; try { src.stop(); } catch (e) { } src = null; }
   buf = null; el = new Audio('audio.mp4'); el.preload = 'auto'; el.playsInline = true;
+  el.addEventListener('ended', () => { if (playing) { playing = false; pausedAt = DUR; $('pp').textContent = '▶'; } });
 }
 go.addEventListener('click', async () => {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
-  try { const u = new Audio(SILENT); u.playsInline = true; u.play().catch(() => { }); } catch (e) { }
+  if (!IOS) try { const u = new Audio(SILENT); u.playsInline = true; u.play().catch(() => { }); } catch (e) { }
   if (actx && buf) {
     try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 800))]); } catch (e) { }
     if (actx.state !== 'running') useElement();
