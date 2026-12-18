@@ -96,7 +96,7 @@ const SHANG = [179.35, 201.3], SHANG_C = [['山无陵', 0, 0], ['江水为竭', 
 function drawShang(c, t, tc) {
   if (t < SHANG[0] - .1 || t > SHANG[1] + .1) return;
   const x0 = 1750, y0 = 150, sz = 46, lh = 1.26, gap = 84, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
-  c.save(); c.shadowColor = 'rgba(255,244,228,.95)'; c.shadowBlur = 12 * scale * dpr; tc = mixC(tc, [46, 28, 30], .62);
+  c.save(); c.shadowColor = 'rgba(255,70,50,.95)'; c.shadowBlur = 16 * scale * dpr; tc = [205, 28, 34]; // 朱红带荧光
   SHANG_C.forEach(([str, col, k], j) => {
     const t0 = SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
     vtext(c, str, x0 - col * gap, y0 + k * sz * lh + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, lh, 1.6);

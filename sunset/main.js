@@ -1906,7 +1906,7 @@ function render(t) {
   // 每一拍一道光泽从笔尖扫回去；心跳同步时两边亮起金边；两线开始盘旋就从中间收拢回两条线
   if (t > 120 && t < 133.9) {
     // 2:00 先是一道横光架在两条线中间跟着走，留下一条光带；2.8 秒里光慢慢褪下去、红毯慢慢显出来
-    const RG = 1, M = E(P(t, 120.35, 123.15)), LB = ss(120, 120.45, t) * (1 - ss(122.2, 123.4, t));
+    const RG = 1, M = E(P(t, 123.1, 125.9)), LB = ss(120, 120.45, t) * (1 - ss(124.9, 126.1, t)); // 横光先单独走 3 秒，等毯尾出了画面再显出毯子
     const T0 = 120, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
     const beats = []; for (let j = bs(beatT, t); j >= 0 && beatT[j] > T0 - .1; j--) if (beatT[j] < 132.6 && t - beatT[j] < 2.5) beats.push(beatT[j]);
     for (let tau = T0; ; tau = Math.min(T1, tau + 1 / 30)) {
@@ -1954,8 +1954,8 @@ function render(t) {
     }
     // 光带：还没化成红毯的部分，越靠前越亮
     ctx.globalAlpha = 1;
-    if (M < .995) {
-      const pa = PT(Q[0], .5), pb = PT(Q[Q.length - 1], .5), g = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]), L0 = 1 - M;
+    if (M > .002 && M < .995) {
+      const pa = PT(Q[0], .5), pb = PT(Q[Q.length - 1], .5), g = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]), L0 = Math.min(1, M * 4) * (1 - M);
       g.addColorStop(0, rgba([255, 214, 160], .16 * L0)); g.addColorStop(.75, rgba([255, 226, 180], .34 * L0)); g.addColorStop(1, rgba([255, 240, 210], .55 * L0));
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; band(.04, .96); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     }
@@ -2315,7 +2315,7 @@ const SHANG = [179.35, 201.3], SHANG_C = [['山无陵', 0, 0], ['江水为竭', 
 function drawShang(c, t, tc) {
   if (t < SHANG[0] - .1 || t > SHANG[1] + .1) return;
   const x0 = 1750, y0 = 150, sz = 46, lh = 1.26, gap = 84, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
-  c.save(); c.shadowColor = 'rgba(255,244,228,.95)'; c.shadowBlur = 12 * scale * dpr; tc = mixC(tc, [46, 28, 30], .62);
+  c.save(); c.shadowColor = 'rgba(255,70,50,.95)'; c.shadowBlur = 16 * scale * dpr; tc = [205, 28, 34]; // 朱红带荧光
   SHANG_C.forEach(([str, col, k], j) => {
     const t0 = SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
     vtext(c, str, x0 - col * gap, y0 + k * sz * lh + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, lh, 1.6);

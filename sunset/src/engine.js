@@ -1603,7 +1603,7 @@ function render(t) {
   // 每一拍一道光泽从笔尖扫回去；心跳同步时两边亮起金边；两线开始盘旋就从中间收拢回两条线
   if (t > 120 && t < 133.9) {
     // 2:00 先是一道横光架在两条线中间跟着走，留下一条光带；2.8 秒里光慢慢褪下去、红毯慢慢显出来
-    const RG = 1, M = E(P(t, 120.35, 123.15)), LB = ss(120, 120.45, t) * (1 - ss(122.2, 123.4, t));
+    const RG = 1, M = E(P(t, 123.1, 125.9)), LB = ss(120, 120.45, t) * (1 - ss(124.9, 126.1, t)); // 横光先单独走 3 秒，等毯尾出了画面再显出毯子
     const T0 = 120, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
     const beats = []; for (let j = bs(beatT, t); j >= 0 && beatT[j] > T0 - .1; j--) if (beatT[j] < 132.6 && t - beatT[j] < 2.5) beats.push(beatT[j]);
     for (let tau = T0; ; tau = Math.min(T1, tau + 1 / 30)) {
@@ -1651,8 +1651,8 @@ function render(t) {
     }
     // 光带：还没化成红毯的部分，越靠前越亮
     ctx.globalAlpha = 1;
-    if (M < .995) {
-      const pa = PT(Q[0], .5), pb = PT(Q[Q.length - 1], .5), g = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]), L0 = 1 - M;
+    if (M > .002 && M < .995) {
+      const pa = PT(Q[0], .5), pb = PT(Q[Q.length - 1], .5), g = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]), L0 = Math.min(1, M * 4) * (1 - M);
       g.addColorStop(0, rgba([255, 214, 160], .16 * L0)); g.addColorStop(.75, rgba([255, 226, 180], .34 * L0)); g.addColorStop(1, rgba([255, 240, 210], .55 * L0));
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; band(.04, .96); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     }
