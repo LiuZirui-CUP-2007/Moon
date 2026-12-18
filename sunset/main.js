@@ -334,7 +334,10 @@ function pairR(t) {
 function sR(t) {
   const pr = t < 202.957 ? pairR(202.957) : pairR(t), m = lv(pr.ink, pr.sun, .5), k = P(t, 202.96, 244.36), u = Math.max(0, t - 202.957), yw = .75 * Math.sin(.085 * u);
   if (t < 202.957) { const e = wedHeads(201.24), g = E(P(t, 201.24, 202.957)); pr.ink = lv(e.ink, pr.ink, g); pr.sun = lv(e.sun, pr.sun, g); }
-  return st0({ ink: pr.ink, sun: pr.sun, cam: { p: add(m, [-9 * Math.sin(yw), 2.2 + .8 * Math.sin(.07 * u), -9 * Math.cos(yw)]), q: add(m, [0, .9, 10]) }, so: { c: [m[0] + 14, lerp(9, 4.6, E(k)), m[2] + 190], r: 7, o: .95 }, warm: lerp(.2, .7, k), tl: lerp(64, 40, ss(205, 210, t)), fog: 320 });
+  // 分乐句运镜：钢琴主题跟拍 → 行进主题绕到前方贴海回望 → 下一乐句升到高空俯瞰 → 两线合一时落回身后
+  const b = ss(215.0, 218.6, t) * (1 - ss(221.6, 224.4, t)), c = ss(221.6, 226.5, t) * (1 - ss(233.5, 238.5, t)), w0 = Math.max(0, 1 - b - c);
+  const az = yw * w0 + 2.35 * b - .5 * c, Rr = 9 + 1.5 * b + 9 * c, hh = (2.2 + .8 * Math.sin(.07 * u)) * w0 + .55 * b + 15 * c;
+  return st0({ ink: pr.ink, sun: pr.sun, cam: { p: add(m, [-Rr * Math.sin(az), hh, -Rr * Math.cos(az)]), q: add(m, [0, .9 * w0 + 1.1 * b, 10 * w0 - 3 * b + 7 * c]) }, so: { c: [m[0] + 14, lerp(9, 4.6, E(k)), m[2] + 190], r: 7, o: .95 }, warm: lerp(.2, .7, k), tl: lerp(64, 40, ss(205, 210, t)), fog: 320 });
 }
 // S/T 回望：回到开头的构图——墨线贴海前行，主旋律的每个音在两线上同时跳动；橙线再描一次太阳
 const RT = pairR(248.36), X0 = RT.ink[0], Z0 = RT.ink[2];
@@ -481,6 +484,18 @@ accDrum.forEach((r, j) => { for (let i = 0; i < 24; i++) { const a = hash(j * 11
 PART.sort((a, b) => a.t - b.t); const PARTt = PART.map(q => q.t);
 // 心跳涟漪
 hb0.forEach(r => { if (r[1] && r[0] > 6 && r[0] < 35) { const p = at3(HI, r[0]); RIP.push({ t: r[0], c: [p[0], 0, p[2]], R: 2.4, dur: 1.8, o: .35, n: 2, col: 'i' }); } });
+// 余生：脚下每拍一圈涟漪；海上的河灯、天上的孔明灯、同行的海鸥
+const midR = t => { const q = pairR(t); return lv(q.ink, q.sun, .5); };
+beatT.forEach((bt, i) => { if (bt > 203 && bt < 244) { const m = midR(bt); RIP.push({ t: bt, c: [m[0], 0, m[2]], R: 1.4, dur: 1.6, o: .3, n: 1, col: i % 2 ? 's' : 'i' }); } });
+const LANT_SEA = [], LANT_SKY = [], BIRDS = [];
+beatT.forEach((bt, i) => {
+  if (bt < 203.5 || bt > 243) return;
+  const m = midR(bt), h1 = hash(i * 3.7 + 1), h2 = hash(i * 5.3 + 2), sd = h1 < .5 ? -1 : 1;
+  LANT_SEA.push({ t: bt, p: [m[0] + sd * (2.6 + 11 * h2), .12, m[2] + 16 + 36 * hash(i * 9.1)], ph: h1 * 9 });
+  if (i % 2 === 0) LANT_SEA.push({ t: bt + .2, p: [m[0] - sd * (3 + 13 * hash(i * 2.2)), .12, m[2] + 22 + 40 * hash(i * 4.4)], ph: h2 * 9 });
+  if (bt > 221.5 && hash(i * 7.7) < .7) LANT_SKY.push({ t: bt, p: [m[0] + (h2 - .5) * 26, 1.5 + 2 * hash(i * 3.3), m[2] + 10 + 34 * h1], v: .45 + .35 * hash(i * 1.9), ph: h1 * 20 });
+});
+for (let j = 0; j < 7; j++) BIRDS.push({ o: [(hash(j * 4.1) - .5) * 14, 5 + 4 * hash(j * 2.3), -4 + 18 * hash(j * 6.7)], ph: hash(j * 8.8) * 6, sp: .25 + .3 * hash(j * 1.3) });
 RIP.sort((a, b) => a.t - b.t); RIPt.length = 0; RIP.forEach(r => RIPt.push(r.t));
 
 // ---------- 渲染 ----------
@@ -700,10 +715,12 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     let w = last ? at3(A, t) : [A[i * 3], A[i * 3 + 1], A[i * 3 + 2]];
     let nv = last ? at3(NA, t) : [NA[i * 3], NA[i * 3 + 1], NA[i * 3 + 2]];
     let am = 1;
+    // 飞进落日之后，婚礼段的笔迹不再回到原处
+    if (!xf && t > 205 && t < 262 && tau > 144.5 && tau < 202.6) am = 0;
     if (xf) {
       const rk = roseK(t, tau); if (rk > 0) { const s = (tau - RS0) / (RS1 - RS0); w = lv(w, A === HS ? roseBloom(s) : roseStem(s), rk); }
       const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am = 1 - ss(.65, 1, flyK(t)) * k; }
-      if (rk > 0) am *= 1;
+      if (tau > 201.2 && tau < 203.2) am *= 1 - ss(206, 211, t);
     }
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
     G.tau[n] = tau; G.P.set(w, n * 3); G.N.set(nv, n * 3);
@@ -884,7 +901,7 @@ function render(t) {
     setCam(cp, cq, st.roll);
   }
   const inkC = mixC(INK, INKN, nk), sunC = mixC(SUN, SUNN, nk), goldC = mixC(GOLD, GOLDN, nk), silvC = mixC(SILV, SILVN, nk);
-  const film = GLX ? nk : 0, flare = ss(204.2, 205.3, t) * (1 - ss(205.5, 208.5, t));
+  const film = GLX ? nk : 0, flare = Math.max(.8 * ss(178, 182, t), ss(204.2, 205.3, t) * (1 - ss(205.5, 208.5, t)));
   if (GLX) { if (film > .001) GLX.draw(t, st.so, 1, flare); else GLX.clear(); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!GLX) { ctx.fillStyle = '#0e0d0c'; ctx.fillRect(0, 0, cv.width, cv.height); }
@@ -958,7 +975,7 @@ function render(t) {
   }
   // 远山（余生段）
   {
-    const a = ss(204, 208, t) * (1 - ss(244.4, 247.5, t));
+    const a = ss(204, 208, t) * (1 - ss(244.4, 247.5, t)) * (1 - film);
     if (a > .01) for (const side of [-1, 1]) for (let L = 0; L < 3; L++) {
       const x0 = CAM.p[0] + side * (34 + 22 * L), pts = [];
       for (let i = 0; i <= 80; i++) { const z = CAM.p[2] - 20 + i * 4; let y = 0, f = .02, am = 1; for (let o = 0; o < 4; o++) { y += am * Math.sin(z * f + o * 1.7 + L * 3 + side); f *= 2.1; am *= .5; } pts.push([x0 + side * 6 * Math.sin(z * .013 + L), 6 + 4 * L + 5 * y, z]); }
@@ -1000,6 +1017,48 @@ function render(t) {
   }
   const xf = (t > 144.5 && t < 207) ? wedXform(tt, st.so) : null;
   const fade = 1 - .55 * E(P(t, 275.76, 277.76));
+  // 余生：河灯、孔明灯、海鸥
+  if (t > 203 && t < 249 && film > .01) {
+    const vis = film * ss(203, 205, t), WARM = [255, 186, 112], FL = [255, 226, 168], SIL = [58, 32, 44];
+    for (const L of LANT_SEA) {
+      const d = t - L.t; if (d < 0) continue;
+      const ig = ss(0, .5, d), p = [L.p[0] + .3 * Math.sin(.3 * d + L.ph), .12 + .04 * Math.sin(1.7 * t + L.ph), L.p[2] + .25 * d], s = proj(p);
+      if (!s || s[2] > 140 || s[0] < -50 || s[0] > W + 50 || s[1] < -50 || s[1] > H + 50) continue;
+      const sz = FF * .32 / s[2], a = vis * clamp(1.25 - s[2] / 140) * clamp((s[2] - 1.5) / 3), fl = .8 + .2 * Math.sin(9 * t + L.ph * 3);
+      const r = proj([p[0], -.35, p[2]]);
+      if (r) { const g = ctx.createRadialGradient(r[0], r[1], 0, r[0], r[1], sz * 3); g.addColorStop(0, rgba(WARM, .5 * a * ig)); g.addColorStop(1, rgba(WARM, 0)); ctx.fillStyle = g; ctx.save(); ctx.translate(r[0], r[1]); ctx.scale(.45, 1.8); ctx.translate(-r[0], -r[1]); ctx.fillRect(r[0] - sz * 3, r[1] - sz * 3, sz * 6, sz * 6); ctx.restore(); }
+      const g = ctx.createRadialGradient(s[0], s[1] - sz * .5, 0, s[0], s[1] - sz * .5, sz * 4.5); g.addColorStop(0, rgba(FL, .9 * a * ig * fl)); g.addColorStop(.2, rgba(WARM, .4 * a * ig)); g.addColorStop(1, rgba(WARM, 0));
+      ctx.fillStyle = g; ctx.fillRect(s[0] - sz * 4.5, s[1] - sz * 5, sz * 9, sz * 9);
+      ctx.fillStyle = rgba(mixC(SIL, [244, 132, 118], .35 + .55 * ig * fl), .9 * a); ctx.beginPath();
+      ctx.moveTo(s[0] - sz, s[1] - sz * .15); ctx.lineTo(s[0] - sz * .55, s[1] - sz * .75); ctx.lineTo(s[0] - sz * .25, s[1] - sz * .3); ctx.lineTo(s[0], s[1] - sz * .95); ctx.lineTo(s[0] + sz * .25, s[1] - sz * .3); ctx.lineTo(s[0] + sz * .55, s[1] - sz * .75); ctx.lineTo(s[0] + sz, s[1] - sz * .15); ctx.quadraticCurveTo(s[0], s[1] + sz * .3, s[0] - sz, s[1] - sz * .15); ctx.fill();
+      ctx.fillStyle = rgba(FL, a * ig * fl); ctx.beginPath(); ctx.arc(s[0], s[1] - sz * .45, Math.max(.7, sz * .16), 0, TAU); ctx.fill();
+    }
+    for (const L of LANT_SKY) {
+      const d = t - L.t; if (d < 0) continue;
+      const ig = ss(0, 1.2, d), p = [L.p[0] + .8 * Math.sin(.25 * d + L.ph), L.p[1] + L.v * d + .2 * d * d * .02, L.p[2] + .6 * d], s = proj(p);
+      if (!s || s[2] > 160) continue;
+      const sz = FF * .8 / s[2]; if (s[0] < -sz * 6 || s[0] > W + sz * 6 || s[1] < -sz * 6 || s[1] > H + sz * 6) continue;
+      const a = vis * ig * clamp(1.2 - s[2] / 160) * clamp((s[2] - 2) / 4), fl = .85 + .15 * Math.sin(7 * t + L.ph);
+      const g = ctx.createRadialGradient(s[0], s[1], 0, s[0], s[1], sz * 4); g.addColorStop(0, rgba(FL, .6 * a * fl)); g.addColorStop(.3, rgba(WARM, .25 * a)); g.addColorStop(1, rgba(WARM, 0));
+      ctx.fillStyle = g; ctx.fillRect(s[0] - sz * 4, s[1] - sz * 4, sz * 8, sz * 8);
+      const gg = ctx.createLinearGradient(0, s[1] - sz * .8, 0, s[1] + sz * .6); gg.addColorStop(0, rgba([214, 104, 66], a)); gg.addColorStop(1, rgba(FL, a * fl));
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(s[0] - sz * .42, s[1] - sz * .7); ctx.quadraticCurveTo(s[0], s[1] - sz * .9, s[0] + sz * .42, s[1] - sz * .7); ctx.lineTo(s[0] + sz * .32, s[1] + sz * .55); ctx.lineTo(s[0] - sz * .32, s[1] + sz * .55); ctx.closePath(); ctx.fill();
+    }
+    const ba = vis * ss(215.6, 218, t) * (1 - ss(240, 244, t));
+    if (ba > .01) {
+      const m = midR(Math.max(t, 202.957));
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const B of BIRDS) {
+        const tb = t - 215.6, c = add(m, [B.o[0] + 1.2 * Math.sin(.4 * tb + B.ph), B.o[1] + .5 * Math.sin(.6 * tb + B.ph), B.o[2] + B.sp * tb * 1.6 - 6]);
+        const s = proj(c); if (!s || s[2] < 2) continue;
+        const fp = TAU * (t - beatT[Math.max(0, bs(beatT, t))]) / .81, glide = .5 + .5 * Math.sin(.9 * t + B.ph), fl = Math.sin(fp + B.ph) * (1 - .7 * glide);
+        const tip = sd => add(c, [sd * .95, .38 * fl - .05, -.18]), el = sd => add(c, [sd * .42, .14 * fl + .08, -.04]);
+        const P5 = [tip(-1), el(-1), c, el(1), tip(1)].map(v => proj(v)); if (P5.some(v => !v)) continue;
+        ctx.strokeStyle = rgba(SIL, .85 * ba * clamp(1.3 - s[2] / 90)); ctx.lineWidth = clamp(FF * .1 / s[2], 1, 3.6);
+        ctx.beginPath(); ctx.moveTo(P5[0][0], P5[0][1]); ctx.quadraticCurveTo(P5[1][0], P5[1][1], P5[2][0], P5[2][1]); ctx.quadraticCurveTo(P5[3][0], P5[3][1], P5[4][0], P5[4][1]); ctx.stroke();
+      }
+    }
+  }
   // 笔迹：取样 → 海面投影 → 倒影
   gather(G_I, HI, NI, tt, st.tl, 0, xf, false, .075);
   gather(G_S, HS, NSN, tt, st.tl, 3.0, xf, true, .09);
