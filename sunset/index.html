@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>落日亲吻银光海</title>
+<meta name="claude:search" content="一支与器乐成品逐拍同步的二维线条动画 MV，在浏览器里实时渲染并播放。宣纸底上，一条墨线是海，一条橙红线是落日，从暗恋、表白、教堂、婚礼走到余生。点击播放，可暂停、拖动进度和全屏观看。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0e0d0c;overflow:hidden;font:15px/1.5 "Noto Serif SC","Songti SC",serif;color:#efe8da}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:default}
+body.idle canvas{cursor:none}
+#gate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(14,13,12,.28);transition:opacity .8s}
+#gate.gone{opacity:0;pointer-events:none}
+#gate h1{margin:0;font:400 clamp(44px,7vw,92px)/1.05 "Ma Shan Zheng","STKaiti","KaiTi",serif;color:#2b2a2e;letter-spacing:.08em;writing-mode:vertical-rl;text-shadow:0 0 30px rgba(239,232,218,.9)}
+#go{font:600 17px "Noto Serif SC",serif;padding:12px 34px;min-height:44px;border:0;border-radius:2px;background:#b8432a;color:#fbf5ea;cursor:pointer;letter-spacing:.3em}
+#go:disabled{background:#8d8478;cursor:progress}
+#go:focus-visible{outline:2px solid #2b2a2e;outline-offset:3px}
+#tip{color:#5a534a;font-size:13px;text-align:center;text-shadow:0 0 12px #efe8da}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:14px 22px 16px;background:linear-gradient(transparent,rgba(10,9,8,.72));display:flex;align-items:center;gap:14px;opacity:0;transition:opacity .4s}
+body.show #bar{opacity:1}
+#bar button{background:none;border:0;color:#efe8da;font:600 15px "Noto Serif SC",serif;min-width:44px;min-height:36px;cursor:pointer}
+#track{position:relative;flex:1;height:22px;cursor:pointer}
+#track i{position:absolute;top:10px;left:0;right:0;height:2px;background:rgba(239,232,218,.25)}
+#fill{position:absolute;top:10px;left:0;height:2px;background:#e06a45}
+#track b{position:absolute;top:6px;width:1px;height:10px;background:rgba(239,232,218,.45)}
+#time{font-variant-numeric:tabular-nums;font-size:13px;min-width:96px;text-align:right}
+#toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:rgba(10,9,8,.7);padding:6px 14px;border-radius:2px;font-size:13px;opacity:0;transition:opacity .3s}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="gate">
+  <h1>落日亲吻银光海</h1>
+  <button id="go" disabled>载入中</button>
+  <div id="tip">空格 暂停　← → 快退快进　F 全屏　[ ] 微调音画同步</div>
+</div>
+<div id="bar"><button id="pp" aria-label="暂停">❚❚</button><div id="track"><i></i><div id="fill"></div></div><span id="time">0:00 / 4:37</span><button id="fs" aria-label="全屏">⛶</button></div>
+<div id="toast"></div>
+<script src="data.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
