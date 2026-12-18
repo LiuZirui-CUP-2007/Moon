@@ -1726,15 +1726,31 @@ let toastT = 0; function say(s) { toast.textContent = s; toast.classList.add('on
 
 // iPhone / iPad：整首解码要一百多 MB 内存，Safari 容易解码后卡死或崩溃；直接用 <audio> 流式播放，也不受静音键影响
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const STREAM = true;
+const STREAM = true, AUD = 'audio.mp4';
+// 整首下成 blob：Safari 的 <audio> 要求服务器支持分段读取（206），不支持时用本地 blob 播放
+let blobURL = null;
+async function fetchBlob() {
+  if (blobURL) return blobURL;
+  const res = await fetch(AUD); if (!res.ok) throw new Error(res.status);
+  const total = +res.headers.get('Content-Length') || 0, reader = res.body.getReader(), parts = []; let got = 0;
+  for (; ;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (go.disabled) go.textContent = total ? `载入中 ${Math.round(got / total * 100)}%` : `载入中 ${(got / 1048576).toFixed(1)} MB`; }
+  return blobURL = URL.createObjectURL(new Blob(parts, { type: 'audio/mp4' }));
+}
+async function rangeOK() {
+  try { const r = await fetch(AUD, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' }); const ok = r.status === 206; try { r.body && r.body.cancel(); } catch (e) { } return ok; } catch (e) { return false; }
+}
 async function load() {
   // 所有设备都直接流式播放：不用先整首下载、解码，点开就能放
-  if (STREAM) { useElement(); go.textContent = '载入中'; await assetsReady; go.disabled = false; go.textContent = '播 放'; return; }
+  if (STREAM) {
+    go.textContent = '载入中';
+    if (await rangeOK()) useElement(); else { try { useElement(await fetchBlob()); } catch (e) { useElement(); } }
+    await assetsReady; go.disabled = false; go.textContent = '播 放'; return;
+  }
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   } catch (e) { actx = new (window.AudioContext || window.webkitAudioContext)(); }
   try {
-    const res = await fetch('audio.mp4'); if (!res.ok) throw new Error(res.status);
+    const res = await fetch(AUD); if (!res.ok) throw new Error(res.status);
     const total = +res.headers.get('Content-Length') || 0, reader = res.body.getReader(), parts = []; let got = 0;
     for (; ;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; go.textContent = total ? `载入中 ${Math.round(got / total * 100)}%` : `载入中 ${(got / 1048576).toFixed(1)} MB`; }
     const ab = new Uint8Array(got); let o = 0; for (const p of parts) { ab.set(p, o); o += p.length; }
@@ -1744,17 +1760,23 @@ async function load() {
     const frames = buf.length * 48000 / buf.sampleRate, extra = frames - S.valid_frames;
     lead = extra > 1800 ? 2112 / 48000 : 0;
   } catch (e) {
-    buf = null; el = new Audio('audio.mp4'); el.preload = 'auto';
+    buf = null; el = new Audio(AUD); el.preload = 'auto';
     await new Promise(r => { el.addEventListener('canplaythrough', r, { once: true }); el.addEventListener('error', r, { once: true }); setTimeout(r, 4000); });
   }
   go.disabled = false; go.textContent = '播 放';
 }
 // iPhone / iPad 静音模式下 Web Audio 默认无声：声明媒体播放会话，并用一段静音 <audio> 打开播放通道
 const SILENT = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-function useElement() {
+function useElement(url = AUD) {
   if (src) { src.onended = null; try { src.stop(); } catch (e) { } src = null; }
-  buf = null; el = new Audio('audio.mp4'); el.preload = 'auto'; el.playsInline = true;
+  if (el) { try { el.pause(); } catch (e) { } }
+  buf = null; const me = el = new Audio(url); el.preload = 'auto'; el.playsInline = true;
   el.addEventListener('ended', () => { if (playing) { playing = false; pausedAt = DUR; $('pp').textContent = '▶'; } });
+  // 流式读取失败（服务器不支持分段等）：整首下到本地再接着放
+  if (url === AUD) el.addEventListener('error', async () => {
+    if (el !== me) return; const at = now(); say('正在载入音频…');
+    try { const u = await fetchBlob(); if (el !== me) return; useElement(u); if (playing) play(at); else pausedAt = at; } catch (e) { say('音频载入失败'); }
+  });
 }
 go.addEventListener('click', async () => {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
