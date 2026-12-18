@@ -1160,10 +1160,13 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     if (tau > 144.5 && tau < 202.6) am *= 1 - ss(211.4, 212.6, t);
     if (tau < 145.8 && t > 201.2) am *= 1 - ss(201.24, 201.9, t); // 婚礼起笔那一小段是从海面过渡进浑天仪的，浑天仪一飞就会被拉长，先收掉
     { const aj = armOf(A === HS ? 's' : 'i', tau); if (aj === -2) am = 0; else if (aj >= 0 && t > ARM[aj].done) { w = armSpin(aj, t, w); nv = rotAx(nv, POLE, armAng(aj, t)); } }
-    if ((tau > 178.3 && tau < deepT[0]) || (tau < 145.05 && t < 213)) am *= 1 - ss(deepT[0], deepT[0] + 1.4, t); // 清场：开始织浑天仪时，进场爬上去的弯线和海面上过来的旧线都淡掉，只留戒指和环
+    if (tau > 178.3 && tau < deepT[0]) am *= 1 - ss(deepT[0], deepT[0] + 1.4, t); // 清场：开始织浑天仪时，进场爬上去的那两道弯线淡掉
+    // 戒指下面的小尾巴：从海面过来的旧线、以及刚起笔时和上一段混合出来的那一小截，戒指画好（150.05）后都收掉，只留戒圈本身
+    if (tau < 145.05 && t > 150 && t < 213) am *= 1 - ss(150.05, 151, t);
+    let wfix = 0; if (tau >= 145.05 && tau < 146.2 && t > 150) { const h = wedHeads(tau); wfix = ss(150.05, 151, t); w = lv(w, A === HS ? h.sun : h.ink, wfix); }
     if (xf) {
       const rk = roseK(t, tau); if (rk > 0) { const s = (tau - RS0) / (RS1 - RS0); w = lv(w, A === HS ? roseBloom(s) : roseStem(s), rk); }
-      const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am *= 1 - .7 * ss(.25, 1, flyK(t)) * k; }
+      const k = lerp(wedW(tau), 1, wfix); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am *= 1 - .7 * ss(.25, 1, flyK(t)) * k; }
     }
     if (tau > 201.2 && tau < 203.2) am *= ss(202.8, 203.3, tau);
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
@@ -1231,7 +1234,7 @@ function drawCore(G, colr, wW, minPx) {
     if (RPASS) { const bh = !!(G.cut && (G.cut[i] || G.cut[i - 1])); if (RPASS === 'behind' ? !bh : bh) continue; }
     const o = i * 3, p = o - 3;
     if (LAYER) { const ring = isRingTau(G.tau[i]), back = !ring && G.C[o + 2] > LAYER.z; if (LAYER.m === 'mid' ? !ring : LAYER.m === 'back' ? !back : (ring || back)) continue; } if (!onScreen(G.C[p], G.C[p + 1], G.C[o], G.C[o + 1])) continue;
-    let wpx = wW * FF / G.C[o + 2], a = G.fa[i];
+    let wpx = wW * FF / G.C[o + 2], a = Math.min(G.fa[i], G.fa[i - 1] * 1.5); // 隐藏点和可见点之间那一段也不画，免得拉出一根直线
     if (wpx < minPx) { a *= Math.max(.55, (wpx / minPx) ** .4); wpx = minPx; }
     const rib = G.rk[i] ? clamp(G.w[i] * FF / G.C[o + 2] / 6) : 0;
     a *= 1 - rib; if (a < .015) continue;
