@@ -515,6 +515,7 @@ function initPetals() {
   const dummy = { c: [0, 0, 0], r: 1 };
   // 心上第 u 处被笔画到的时刻（u = π·E(P(t,173,178.3)) 的反函数）
   const tOfU = u => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (PI * E(m) < u) lo = m; else hi = m; } return 173 + 5.3 * lo; };
+  VINE_I.forEach(V => { V.open = nb(V.t + .15); V.tb = BURST0 + BURST_W * clamp((V.t - VINE[0].t) / (VINE[VINE.length - 1].t - VINE[0].t)); });
   VINE.forEach((V, i) => {
     V.open = nb(V.t + .15); V.tb = BURST0 + BURST_W * i / Math.max(1, VINE.length - 1);
     V.pb = wedXform(V.tb, dummy)(V.p);
@@ -573,6 +574,55 @@ function mkRoseSprite(pal, open) {
   return c;
 }
 
+// 鸢尾贴图（墨线上开的花）：蓝黑色，三片上翘的旗瓣、三片下垂的垂瓣，垂瓣中间一道金色须毛——花语「爱的使者」
+function mkIrisSprite(pal, open) {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const cx = N / 2, cy = N / 2 + 4, [dk, md, lt] = pal, col = (a, k) => `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${k})`;
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  // 一片瓣：从花心沿 rot 方向伸出，长 L、最宽 Wd，末端圆，fall=1 时向下翻垂
+  const petal = (rot, L, Wd, shade, fall) => {
+    g.save(); g.translate(cx, cy); g.rotate(rot);
+    const gr = g.createLinearGradient(0, 0, L, 0);
+    gr.addColorStop(0, col(mix(dk, [8, 8, 20], .3), 1)); gr.addColorStop(.45, col(mix(dk, md, .5 + .3 * shade), 1)); gr.addColorStop(1, col(mix(md, lt, .35 + .4 * shade), 1));
+    g.beginPath(); g.moveTo(0, 0);
+    g.bezierCurveTo(L * .3, -Wd * .25, L * .55, -Wd * .62, L * .85, -Wd * .5);
+    g.bezierCurveTo(L * 1.08, -Wd * .38, L * 1.08, Wd * .38, L * .85, Wd * .5);
+    g.bezierCurveTo(L * .55, Wd * .62, L * .3, Wd * .25, 0, 0); g.closePath();
+    g.fillStyle = gr; g.fill(); g.lineWidth = 2; g.strokeStyle = col(mix(dk, [6, 6, 16], .4), .9); g.stroke();
+    // 瓣脉
+    g.lineWidth = 1; g.strokeStyle = col(mix(dk, [10, 10, 24], .5), .45);
+    for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(L * .12, 0); g.quadraticCurveTo(L * .5, Wd * .16 * i, L * .9, Wd * .17 * i); g.stroke(); }
+    // 瓣缘的一线亮光
+    g.beginPath(); g.moveTo(L * .5, -Wd * .55); g.quadraticCurveTo(L * 1.0, -Wd * .42, L * .98, 0); g.lineWidth = 2.2; g.strokeStyle = col(mix(lt, [235, 240, 255], .4), .5); g.stroke();
+    if (fall) { // 须毛：垂瓣中线上一串金点
+      for (let i = 0; i < 9; i++) { const x = L * (.12 + .045 * i), r = 3.2 - i * .22; g.beginPath(); g.arc(x, (i % 2 - .5) * 1.6, r, 0, TAU); g.fillStyle = col(mix([238, 196, 96], [255, 246, 214], i / 12), .95); g.fill(); }
+    }
+    g.restore();
+  };
+  g.save(); g.shadowColor = 'rgba(10,10,30,.3)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
+  if (open) {
+    petal(-PI / 2 - .62, 74, 38, .55, 0); petal(-PI / 2 + .62, 74, 38, .55, 0); // 两侧旗瓣
+    petal(-PI / 2, 84, 42, .75, 0);                                         // 中间旗瓣
+    petal(PI - .72, 98, 56, .4, 1); petal(.72, 98, 56, .4, 1);                // 两侧垂瓣
+    petal(PI / 2, 92, 54, .5, 1);                                           // 前面的垂瓣
+    // 花柱：三根短小的花柱枝
+    for (const a of [-PI / 2 - .5, -PI / 2 + .5, PI / 2]) { g.save(); g.translate(cx, cy); g.rotate(a); g.beginPath(); g.ellipse(18, 0, 16, 6, 0, 0, TAU); g.fillStyle = col(mix(md, lt, .5), 1); g.fill(); g.restore(); }
+    g.beginPath(); g.arc(cx, cy, 7, 0, TAU); g.fillStyle = col(mix(dk, [10, 10, 24], .4), 1); g.fill();
+  } else {
+    // 花苞：一支卷紧的笔尖形花苞，下面裹着绿色苞片
+    const gr = g.createLinearGradient(cx - 30, 0, cx + 30, 0);
+    gr.addColorStop(0, col(mix(dk, [8, 8, 20], .3), 1)); gr.addColorStop(.55, col(md, 1)); gr.addColorStop(1, col(mix(md, lt, .5), 1));
+    g.beginPath(); g.moveTo(cx, cy - 96); g.bezierCurveTo(cx + 30, cy - 50, cx + 34, cy + 20, cx, cy + 46); g.bezierCurveTo(cx - 34, cy + 20, cx - 30, cy - 50, cx, cy - 96); g.closePath();
+    g.fillStyle = gr; g.fill(); g.lineWidth = 2; g.strokeStyle = col(mix(dk, [6, 6, 16], .4), .9); g.stroke();
+    g.lineWidth = 1.8; g.strokeStyle = col(mix(lt, [235, 240, 255], .3), .55);
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(cx - 20 + i * 4, cy + 26 - i * 6); g.quadraticCurveTo(cx + 18, cy - 20 - i * 14, cx + 2, cy - 84 + i * 8); g.stroke(); }
+    g.fillStyle = col([60, 70, 52], .92);
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx, cy + 70); g.quadraticCurveTo(cx + s * 36, cy + 30, cx + s * 10, cy - 34); g.quadraticCurveTo(cx + s * 8, cy + 20, cx, cy + 70); g.fill(); }
+  }
+  g.restore();
+  return c;
+}
+
 // 互相绕圈时带出的线上长出玫瑰：橙线每隔一小段开一朵，墨线上长叶
 const VINE = [];
 {
@@ -581,6 +631,14 @@ const VINE = [];
     const p = at3(HS, tau), o = Math.floor(tau * RATE) * 3, n = [NSN[o], NSN[o + 1], NSN[o + 2]], out = sub(p, WC);
     const ax = nrm(dot(n, out) < 0 ? mul(n, -1) : n), tg = nrm(sub(at3(HS, tau + .02), at3(HS, tau - .02)));
     VINE.push({ t: tau, p, ax, u: nrm(cross(ax, tg)), v: tg, s: .34 + .14 * hash(k * 3.1) + .1 * (k % 3 === 0), ph: hash(k * 7.7) * TAU, kind: 0 });
+  }
+}
+// 墨线上开蓝黑色的鸢尾，和橙线上的玫瑰错开半拍
+const VINE_I = [];
+{
+  let k = 0;
+  for (let tau = 151.77; tau < 172.1; tau += .95, k++) {
+    VINE_I.push({ t: tau, p: at3(HI, tau), s: .3 + .12 * hash(k * 5.9 + 2) + .08 * (k % 3 === 1), ph: hash(k * 3.3 + 9) * TAU, kind: 1 });
   }
 }
 beatT.forEach((bt, i) => {
@@ -774,6 +832,7 @@ const INK = [38, 34, 33], INKN = [214, 220, 234], SUN = [196, 70, 44], SUNN = [2
 // 统一色板：绸带每种颜色只在同一色相里变明暗，避免两面色差
 const PAL_SUN = [[148, 46, 28], [196, 70, 44], [222, 104, 68]], PAL_SUNN = [[118, 22, 36], [204, 56, 64], [244, 128, 116]];
 const PAL_INK = [[26, 23, 23], [52, 47, 45], [96, 89, 85]], PAL_INKN = [[110, 118, 140], [176, 186, 208], [228, 234, 246]];
+const PAL_IRIS = [[22, 26, 48], [44, 54, 98], [92, 108, 168]], PAL_IRISN = [[60, 74, 140], [110, 130, 210], [180, 196, 250]];
 const LIGHT = [246, 226, 190]; // 珠子、流光的高光色
 const mixC = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a)})`;
@@ -815,11 +874,15 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     let am = 1;
     // 飞进落日之后，婚礼段的笔迹不再回到原处
     if (!xf && t > 205 && t < 262 && tau > 144.5 && tau < 202.6) am = 0;
+    // 开始织浑天仪时，互相缠绕的线圈慢慢淡去，只留两枚交扣的素圈和爱心
+    if (tau > 150.05 && tau < 172.95) am *= 1 - ss(178.3, 181.8, t);
+    // 飞进落日：整套婚礼笔迹一路缓缓淡去，不再一下消失
+    if (tau > 144.5 && tau < 202.6) am *= 1 - ss(203.2, 206.9, t);
     if (xf) {
       const rk = roseK(t, tau); if (rk > 0) { const s = (tau - RS0) / (RS1 - RS0); w = lv(w, A === HS ? roseBloom(s) : roseStem(s), rk); }
-      const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am = 1 - ss(.65, 1, flyK(t)) * k; }
-      if (tau > 201.2 && tau < 203.2) am *= 1 - ss(206, 211, t);
+      const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am *= 1 - .7 * ss(.25, 1, flyK(t)) * k; }
     }
+    if (tau > 201.2 && tau < 203.2 && t > 205) am *= 1 - ss(205.5, 212.5, t);
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
     G.tau[n] = tau; G.P.set(w, n * 3); G.N.set(nv, n * 3);
     const rk0 = roseK(t, tau); if (rk0 > 0 && rk0 < 1) am *= 1 - .9 * ss(0, .12, rk0) * (1 - ss(.7, .98, rk0));
@@ -861,9 +924,11 @@ function bkSeg(wpx, a, x0, y0, x1, y1, idx) {
   b.p.lineTo(x1, y1); b.last = idx;
 }
 // 中心素线：绸带展开处变淡，只留一丝芯线
+let CORE_TAU = null;
 function drawCore(G, colr, wW, minPx) {
   for (let i = 1; i < G.n; i++) {
     if (!G.ok[i] || !G.ok[i - 1]) continue;
+    if (CORE_TAU && (G.tau[i] < CORE_TAU[0] || G.tau[i] > CORE_TAU[1])) continue;
     const o = i * 3, p = o - 3; if (!onScreen(G.C[p], G.C[p + 1], G.C[o], G.C[o + 1])) continue;
     let wpx = wW * FF / G.C[o + 2], a = G.fa[i];
     if (wpx < minPx) { a *= Math.max(.55, (wpx / minPx) ** .4); wpx = minPx; }
@@ -1212,13 +1277,7 @@ function render(t) {
   // 笔迹：取样 → 海面投影 → 倒影
   gather(G_I, HI, NI, tt, st.tl, 0, xf, false, .075);
   gather(G_S, HS, NSN, tt, st.tl, 3.0, xf, true, .09);
-  {
-    const shA = (1 - nk); if (shA > .02) {
-      const h = nrm([st.so.c[0] - CAM.p[0], 0, st.so.c[2] - CAM.p[2]]), e = .66, Ld = [h[0] * Math.cos(e), Math.sin(e), h[2] * Math.cos(e)];
-      drawMirror(G_I, t, PAL_INK[1], .12 * shA * fade, st.fog, st.tl, true, Ld);
-      drawMirror(G_S, t, PAL_SUN[0], .08 * shA * fade, st.fog, st.tl, true, Ld);
-    }
-  }
+  // 只留贴水的镜面倒影；旧的光照投影（在海面上拖出的灰色大圈）已去掉
   drawMirror(G_I, t, inkC, .22 * fade, st.fog, st.tl, false);
   drawMirror(G_S, t, sunC, .24 * fade, st.fog, st.tl, false);
   projectG(G_S, tt, st.tl, st.fog, fade); projectG(G_I, tt, st.tl, st.fog, fade);
@@ -1235,6 +1294,14 @@ function render(t) {
     ctx.shadowColor = rgba(GS, 1); drawCore(G_S, GS, .11, 5);
     ctx.shadowColor = rgba(GI, 1); drawCore(G_I, GI, .1, 4.5);
     ctx.shadowBlur = 0; ctx.globalAlpha = .55 * film; drawCore(G_S, mixC(GS, LIGHT, .5), .04, 2.2); drawCore(G_I, mixC(GI, LIGHT, .5), .035, 2);
+    // 两枚交扣的素圈：缠绕的线圈淡去后，它们亮起来
+    const rg = film * ss(178.3, 182, t) * (1 - ss(203.2, 206.9, t)) * (.85 + .15 * drums(t));
+    if (rg > .01) {
+      CORE_TAU = [145.0, 150.05]; ctx.shadowBlur = 22 * scale * dpr;
+      ctx.globalAlpha = .75 * rg; ctx.shadowColor = rgba(GS, 1); drawCore(G_S, GS, .16, 6); ctx.shadowColor = rgba(GI, 1); drawCore(G_I, GI, .16, 6);
+      ctx.shadowBlur = 0; ctx.globalAlpha = .8 * rg; drawCore(G_S, mixC(GS, LIGHT, .7), .05, 2.6); drawCore(G_I, mixC(GI, LIGHT, .7), .05, 2.6);
+      CORE_TAU = null;
+    }
     ctx.globalAlpha = film;
     for (const [A, c] of [[HS, GS], [HI, GI]]) {
       let h = at3(A, tt); if (xf) { const k1 = wedW(tt); h = lv(h, xf(h), k1); }
@@ -1261,9 +1328,10 @@ function render(t) {
   flushRibbons();
   // 线上长出的小玫瑰：贴图，始终朝向镜头；先是花苞，一秒多开成盛开的样子
   if (t > 151.3 && t < 207) {
-    if (!ROSE_SPR) ROSE_SPR = { p: [mkRoseSprite(PAL_SUN, 0), mkRoseSprite(PAL_SUN, 1)], n: [mkRoseSprite(PAL_SUNN, 0), mkRoseSprite(PAL_SUNN, 1)] };
+    if (!ROSE_SPR) ROSE_SPR = { p: [mkRoseSprite(PAL_SUN, 0), mkRoseSprite(PAL_SUN, 1)], n: [mkRoseSprite(PAL_SUNN, 0), mkRoseSprite(PAL_SUNN, 1)],
+      ip: [mkIrisSprite(PAL_IRIS, 0), mkIrisSprite(PAL_IRIS, 1)], in: [mkIrisSprite(PAL_IRISN, 0), mkIrisSprite(PAL_IRISN, 1)] };
     const fk = flyK(t), list = [];
-    for (const V of VINE) {
+    for (const V of VINE.concat(VINE_I)) {
       const age = t - V.t; if (age < .05 || t > V.tb + .3) continue;
       const wk = wedW(V.t), a = (1 - ss(.65, 1, fk) * wk) * (1 - ss(V.tb, V.tb + .25, t)); if (a < .02) continue;
       let q = V.p; if (xf && wk > 0) q = lv(q, xf(q), wk);
@@ -1276,7 +1344,7 @@ function render(t) {
     for (const [sp, V, g, a, opened, swell] of list) {
       const sz = clamp(FF * V.s * 1.5 / sp[2], 5, 70) * g * swell * (1 + .06 * drums(t)), ob = opened ? ss(0, .5, g - .3) : 0;
       ctx.save(); ctx.translate(sp[0], sp[1]); ctx.rotate((V.ph - PI) * .25);
-      for (const [set, w] of [[ROSE_SPR.p, 1 - nk], [ROSE_SPR.n, nk]]) {
+      for (const [set, w] of V.kind ? [[ROSE_SPR.ip, 1 - nk], [ROSE_SPR.in, nk]] : [[ROSE_SPR.p, 1 - nk], [ROSE_SPR.n, nk]]) {
         if (w < .01) continue;
         if (ob < 1) { ctx.globalAlpha = a * w * (1 - ob); ctx.drawImage(set[0], -sz / 2, -sz / 2, sz, sz); }
         if (ob > 0) { ctx.globalAlpha = a * w * ob; ctx.drawImage(set[1], -sz / 2, -sz / 2, sz, sz); }
