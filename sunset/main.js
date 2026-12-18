@@ -512,9 +512,9 @@ function sR(t) {
 // S/T 回望：回到开头的构图——墨线贴海前行，主旋律的每个音在两线上同时跳动；橙线再描一次太阳
 const RT = pairR(248.36), X0 = RT.ink[0], Z0 = RT.ink[2];
 const sunObjT = t => ({ c: [X0 + 2.6 * clamp(t - 248.36, 0, 22.72) + 6, lerp(9, 3.6, E(P(t, 248.36, 271.08))) - 3.6 * E(P(t, 271.08, 276.2)), Z0 + 72], r: 7, d: .5 + .25 * ss(266, 272, t), o: .95 });
-// 结尾：心跳照旧按时间跳，人却越走越快——从 269.36 起加速到超高速，海面一闪而过；镜头在 271.08 停住，两条线一路冲到地平线
-const END_B0 = 269.36, END_V = 85, END_R = 1.7;
-const endBoost = t => { const s = t - END_B0; return s <= 0 ? 0 : s < END_R ? END_V * s * s / (2 * END_R) : END_V * (s - END_R / 2); };
+// 结尾：心跳照旧按时间跳，人却越走越快——从 265.43 起慢慢加速到超高速，海面一闪而过；镜头在 271.08 停住，两条线一路冲到地平线
+const END_B0 = 265.43, END_V = 85, END_R = 271.08 - 265.43; // 4:25 起一点点加速（速度按二次方涨），到镜头停住那一拍正好到最高速
+const endBoost = t => { const s = t - END_B0; return s <= 0 ? 0 : s < END_R ? END_V * s ** 3 / (3 * END_R * END_R) : END_V * (s - 2 * END_R / 3); };
 function inkT(t) { const u = t - 248.36; return [X0 + 2.6 * u + endBoost(t), .05 + .75 * ecgMel(t), Z0 + 3 * Math.sin(.35 * u)]; }
 // 白头偕老：回望段橙线不再绕日，贴着海面走在墨线身旁，两条线踩着同一段旋律并肩平行
 function sunT(t) { const i = inkT(t); return [i[0], i[1], i[2] + 1.5]; }
