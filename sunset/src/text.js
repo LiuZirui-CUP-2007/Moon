@@ -31,9 +31,10 @@ function parseLyrics(txt) {
   }
   const out = [];
   const snap = x => { const i = bs(beatT, x + .35); return i >= 0 && Math.abs(beatT[i] - x) < .5 ? beatT[i] : x; };
+  const G = { '主歌1': 'v1', '主歌2': 'v2', '副歌A': 'ca', '副歌B': 'cb' };
   for (const k in sec) for (const [a, b] of LYR_SLOTS[k]) {
     const L = sec[k], n = L.length;
-    L.forEach((s, i) => out.push([i ? snap(a + (b - a) * i / n) : a, 0, s]));
+    L.forEach((s, i) => out.push([G[k] ? lineStart(G[k], a, b, i, n) : i ? snap(a + (b - a) * i / n) : a, 0, s]));
     if (out.length) out[out.length - 1][1] = b;
   }
   timed.sort((x, y) => x[0] - y[0]);
@@ -78,8 +79,8 @@ function drawLyrics(c, t, tc) {
   for (let j = Math.max(0, i - 1); j <= i + 1 && j < LYR.length; j++) {
     if (j < 0) continue;
     const [a, b, s] = LYR[j];
-    const fin = ss(a - .15, a + .45, t), fout = 1 - ss(b + .5, b + 1.2, t);
-    const shift = E(P(t, b - .1, b + .5)) * (j < i ? 1 : 0);
+    const fin = ss(a - .08, a + .22, t), fout = 1 - ss(b + .35, b + .9, t);
+    const shift = E(P(t, b - .06, b + .3)) * (j < i ? 1 : 0); // 下一句一进旋律就换
     const alpha = fin * fout * (1 - .62 * shift); if (alpha < .01) continue;
     const sz = s.length > 14 ? 26 : 30;
     vtext(c, s, x0 - 56 * shift, y0, sz, tc, alpha * .95, '700 ' + SERIF, 1.3);

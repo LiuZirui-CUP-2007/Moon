@@ -5,12 +5,18 @@ const LY_SLOT = {
   ca: [[35.042, 46.4706], [57.899, 69.3277], [83.621, 95.042], [150.046, 161.466], [179.001, 190.422]].map(r => [...r, ['ca1', 'ca2', 'ca3', 'ca4']]),
   cb: [[46.4706, 57.899], [69.3277, 80.05], [95.042, 105.86], [161.466, 172.285], [190.422, 201.24]].map(r => [...r, ['cb1', 'cb2', 'cb3', 'cb4']]),
 };
+// 每句旋律真正开始的位置（按拍，从这一段的弱起算起；从音频里逐音扒出来的）：主歌第二句在第 6 拍，副歌 A/B 各句带半拍或一拍的弱起
+const LY_BEATS = { v1: [0, 6], v2: [0, 6], ca: [0, 4.5, 8.5, 12.5], cb: [0, 4.75, 7.75, 10.75] };
+function lineStart(g, a, b, i, n) {
+  const B = LY_BEATS[g];
+  if (B && B.length === n) return a + B[i] * (g === 'v2' && a < 30 ? .51 : (b - a) / 16);
+  const x = a + (b - a) * i / n, j = bs(beatT, x + .35); return i && j >= 0 && Math.abs(beatT[j] - x) < .5 ? beatT[j] : x;
+}
 const LINES = [];
 {
-  const snapB = x => { const i = bs(beatT, x + .35); return i >= 0 && Math.abs(beatT[i] - x) < .5 ? beatT[i] : x; };
   for (const g in LY_SLOT) LY_SLOT[g].forEach(([a, b, keys], rep) => {
     const n = keys.length;
-    keys.forEach((key, i) => LINES.push({ key, rep: g[0] === 'c' ? rep : 0, a: i ? snapB(a + (b - a) * i / n) : a, b: 0, end: b }));
+    keys.forEach((key, i) => LINES.push({ key, rep: g[0] === 'c' ? rep : 0, a: lineStart(g, a, b, i, n), b: 0, end: b }));
   });
   [23.21, 25.31, 26.89, 29.75, 33.27].forEach((a, i) => LINES.push({ key: 'p' + (i + 1), rep: 0, a, b: 0, end: 35.042 }));
   LINES.sort((x, y) => x.a - y.a);
