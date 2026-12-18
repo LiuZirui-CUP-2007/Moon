@@ -1226,22 +1226,6 @@ function render(t) {
       ctx.beginPath(); ctx.arc(sc2[0], sc2[1], R * 1.24, 0, TAU); ctx.stroke(); ctx.restore();
     }
   }
-  // 连接段：弦乐一层层铺开，墨线旁长出几根细丝，绕着它旋转
-  if (t > 23 && t < 60 && G_I.n) {
-    for (let k = 0; k < 4; k++) {
-      ctx.beginPath(); let on = false, aSum = 0, cnt = 0;
-      for (let i = 1; i < G_I.n; i += 2) {
-        const tau = G_I.tau[i], amt = ss(23.6 + k * 1.6, 26 + k * 1.6, tau) * (1 - ss(34.6, 35.6, tau)) * (.6 + .8 * amp('弦乐合奏', tau));
-        if (amt < .01 || !G_I.ok[i]) { on = false; continue; }
-        const o = i * 3, T = nrm([G_I.P[o] - G_I.P[o - 3], G_I.P[o + 1] - G_I.P[o - 2], G_I.P[o + 2] - G_I.P[o - 1]]);
-        const N = [G_I.N[o], G_I.N[o + 1], G_I.N[o + 2]], B = cross(T, N), ph = k * TAU / 4 + tau * (3.2 + k * .4), r = .32 * amt;
-        const s = proj([G_I.P[o] + r * (Math.cos(ph) * N[0] + Math.sin(ph) * B[0]), G_I.P[o + 1] + r * (Math.cos(ph) * N[1] + Math.sin(ph) * B[1]), G_I.P[o + 2] + r * (Math.cos(ph) * N[2] + Math.sin(ph) * B[2])]);
-        if (!s) { on = false; continue; }
-        on ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); on = true; aSum += G_I.fa[i]; cnt++;
-      }
-      if (cnt) { ctx.strokeStyle = rgba(mixC(inkC, sunC, k % 2 ? .4 : 0), .5 * aSum / cnt); ctx.lineWidth = .9; ctx.stroke(); }
-    }
-  }
   // 粒子：花瓣、火星、礼花、日珥、落进海里的光
   {
     const i1 = bs(PARTt, t);
@@ -1286,24 +1270,13 @@ function render(t) {
       });
     }
   }
-  // 升调日冕：低鼓一响，日面边缘喷起一道日珥
-  if (t > 84 && t < 108) {
-    const i1 = bs(bdT, t);
-    for (let j = i1; j >= 0; j--) {
-      const tb = bdT[j], d = t - tb; if (d > 2.2) break; if (tb < 84.3) continue;
-      const th0 = hash(j * 3.7) * TAU, span = .25 + .25 * hash(j * 1.3), h = 2.5 + 3 * hash(j * 5.1), g = EO(clamp(d / .7)), fa = 1 - ss(1.2, 2.2, d), pts = [];
-      for (let m = 0; m <= 30; m++) { const u = m / 30, an = th0 + span * u, rr = 8.2 + h * g * Math.sin(PI * u) * (1 + .15 * Math.sin(u * 9 + t * 3)); pts.push([SH[0] + rr * Math.cos(an), SH[1] + rr * Math.sin(an), SH[2] - .5]); }
-      ctx.save(); ctx.shadowColor = rgba(sunC, .8); ctx.shadowBlur = 8 * scale * dpr;
-      poly3(pts, mixC(sunC, LIGHT, .25), .8 * fa, .09); ctx.restore();
-    }
-  }
   // 双向奔赴：每一拍在两条线之间搭一根梯级，心跳同步之后一齐亮起来
   if (t > 120 && t < 160) {
     const j1 = bs(beatT, t);
     for (let j = j1; j >= 0; j--) {
-      const tb = beatT[j]; if (tb < 120.76) break; if (tb > 144.76 || t - tb > 18) continue;
+      const tb = beatT[j]; if (tb < 120.76) break; if (tb > 132.5 || t - tb > 18) continue;
       const a = proj(at3(HI, tb)), b = proj(at3(HS, tb)); if (!a || !b) continue;
-      const sync = ss(130, 134, tb), fl = Math.exp(-(t - tb) / .4), age = 1 - ss(12, 18, t - tb);
+      const sync = ss(128, 132, tb), fl = Math.exp(-(t - tb) / .4), age = (1 - ss(12, 18, t - tb)) * (1 - ss(132.3, 133.8, t)); // 两线开始盘旋就收起梯子
       const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); g.addColorStop(0, rgba(inkC, .55 * age)); g.addColorStop(.5, rgba(goldC, (.35 + .5 * sync + .4 * fl) * age)); g.addColorStop(1, rgba(sunC, .55 * age));
       ctx.strokeStyle = g; ctx.lineWidth = Math.max(.8, Math.min(3, .035 * FF / a[2])) * (1 + fl); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
     }
