@@ -1147,8 +1147,8 @@ function bkSeg(wpx, a, x0, y0, x1, y1, idx) {
   b.p.lineTo(x1, y1); b.last = idx;
 }
 // 中心素线：绸带展开处变淡，只留一丝芯线
-let CORE_TAU = null, LAYER = null; // LAYER：浑天仪罩住戒指时按远近分三层画（后半球 / 戒指 / 前半球）
-// 两枚戒圈交扣：每一段圈线如果在屏幕上被另一枚更近的圈压着，就在那里断开一小截——谁在前谁在后一眼看得出来
+let CORE_TAU = null, LAYER = null, RPASS = null; // RPASS：交扣处先画被压住的那一截（behind），再画其余（front） // LAYER：浑天仪罩住戒指时按远近分三层画（后半球 / 戒指 / 前半球）
+// 两枚戒圈交扣：找出每一段圈线是不是在交叉处被另一枚更近的圈压着（cut），以及压着别人的那一段（over）——用来分层遮挡，不剪断
 function ringCuts(G, O) {
   G.cut = null; const cs = 12, grid = new Map(); let any = false;
   for (let i = 0; i < O.n; i++) { if (!O.ok[i] || !isRingTau(O.tau[i]) || O.fa[i] < .05) continue; const o = i * 3, k = Math.floor(O.C[o] / cs) + ',' + Math.floor(O.C[o + 1] / cs); (grid.get(k) || grid.set(k, []).get(k)).push(o); any = true; }
@@ -1157,8 +1157,8 @@ function ringCuts(G, O) {
   for (let i = 0; i < G.n; i++) {
     if (!G.ok[i] || !isRingTau(G.tau[i])) continue;
     const o = i * 3, x = G.C[o], y = G.C[o + 1], z = G.C[o + 2], gap = clamp(.34 * FF / z, 6, 22), cx = Math.floor(x / cs), cy = Math.floor(y / cs), rr = Math.ceil(gap / cs);
-    out: for (let a = -rr; a <= rr; a++) for (let b = -rr; b <= rr; b++) { const L = grid.get((cx + a) + ',' + (cy + b)); if (!L) continue;
-      for (const q of L) if (O.C[q + 2] < z - .08 && Math.hypot(O.C[q] - x, O.C[q + 1] - y) < gap) { cut[i] = 1; break out; } }
+    for (let a = -rr; a <= rr; a++) for (let b = -rr; b <= rr; b++) { const L = grid.get((cx + a) + ',' + (cy + b)); if (!L) continue;
+      for (const q of L) if (O.C[q + 2] < z - .08 && Math.hypot(O.C[q] - x, O.C[q + 1] - y) < gap) { cut[i] = 1; (O.over ||= new Uint8Array(O.n))[q / 3] = 1; } }
   }
   G.cut = cut;
 }
@@ -1166,7 +1166,7 @@ function drawCore(G, colr, wW, minPx) {
   for (let i = 1; i < G.n; i++) {
     if (!G.ok[i] || !G.ok[i - 1]) continue;
     if (CORE_TAU && !isRingTau(G.tau[i])) continue;
-    if (G.cut && (G.cut[i] || G.cut[i - 1])) continue;
+    if (RPASS) { const bh = !!(G.cut && (G.cut[i] || G.cut[i - 1])); if (RPASS === 'behind' ? !bh : bh) continue; }
     const o = i * 3, p = o - 3;
     if (LAYER) { const ring = isRingTau(G.tau[i]), back = !ring && G.C[o + 2] > LAYER.z; if (LAYER.m === 'mid' ? !ring : LAYER.m === 'back' ? !back : (ring || back)) continue; } if (!onScreen(G.C[p], G.C[p + 1], G.C[o], G.C[o + 1])) continue;
     let wpx = wW * FF / G.C[o + 2], a = G.fa[i];
@@ -1560,7 +1560,7 @@ function render(t) {
   drawMirror(G_I, t, inkC, .22 * fade, st.fog, st.tl, false);
   drawMirror(G_S, t, sunC, .24 * fade, st.fog, st.tl, false);
   projectG(G_S, tt, st.tl, st.fog, fade); projectG(G_I, tt, st.tl, st.fog, fade);
-  G_S.cut = G_I.cut = null; if (t > 145.3 && t < 213) { ringCuts(G_S, G_I); ringCuts(G_I, G_S); }
+  G_S.cut = G_I.cut = G_S.over = G_I.over = null; if (t > 145.3 && t < 213) { ringCuts(G_S, G_I); ringCuts(G_I, G_S); }
   // 教堂的光束
   {
     const a = ss(58.6, 61, t) * (1 - ss(79.5, 81, t)) * Math.min(1, amp('合唱', t) * 2 + .25);
@@ -1604,9 +1604,11 @@ function render(t) {
   if (nk > .05) { ctx.save(); ctx.shadowColor = rgba(mixC(INKN, INKW, NG), .6 * nk); ctx.shadowBlur = 10 * nk * scale * dpr; }
   drawCore(G_I, inkC, .022, 1.1);
   if (nk > .05) ctx.restore();
+  if (RPASS !== 'behind') {
   pushRibbon(G_S, ribbonPal(...[0, 1, 2].map(i => mixC(PAL_SUN[i], PAL_SUNN[i], nk))));
   pushRibbon(G_I, ribbonPal(...[0, 1, 2].map(i => mixC(mixC(PAL_INK[i], PAL_INKN[i], nk), PAL_WHITE[i], NG))));
   flushRibbons();
+  }
   };
   // 高潮绕圈：两颗流星绕着对方的圈转，不留线。转到圈后面的那一截先画、被圈压住；转到前面的再画在圈上
   const drawMet = front => {
@@ -1652,15 +1654,29 @@ function render(t) {
     }
     ctx.restore();
   };
+  // 戒指交扣的遮挡：先画被压住的那几截，把压在上面那一截底下的光擦干净，再画其余——前面那枚真的盖住后面那枚
+  const ringSplit = fn => {
+    if (!G_S.cut && !G_I.cut) return fn(true);
+    RPASS = 'behind'; fn(false);
+    if (GLX && film > .98) {
+      ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.lineCap = 'round'; ctx.strokeStyle = '#000';
+      for (const G of [G_S, G_I]) if (G.over) for (let i = 1; i < G.n; i++) {
+        if (!G.over[i] || !G.over[i - 1] || !G.ok[i] || !G.ok[i - 1]) continue; const o = i * 3, p = o - 3;
+        ctx.lineWidth = clamp(.085 * FF / G.C[o + 2], 2.5, 7); ctx.beginPath(); ctx.moveTo(G.C[p], G.C[p + 1]); ctx.lineTo(G.C[o], G.C[o + 1]); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    RPASS = 'front'; fn(true); RPASS = null;
+  };
   // 浑天仪罩住戒指：后半球的线 → 戒指（戒带、钻石、落进来的花瓣）→ 前半球的线
   const LZ = (t > 176 && t < 213) ? proj(xf ? xf(WC) : WC) : null;
   if (LZ) {
     LAYER = { z: LZ[2], m: 'back' }; linesPass(false);
-    LAYER.m = 'mid'; linesPass(false); LAYER = null;
+    LAYER.m = 'mid'; ringSplit(() => linesPass(false)); LAYER = null;
     drawDiamond(t, xf, nk, film);
     if (t > BURST0 - .1) drawPetals(t, xf, nk);
     LAYER = { z: LZ[2], m: 'front' }; linesPass(true); LAYER = null;
-  } else { drawMet(0); linesPass(true); if (t > 173 && t < 179) drawDiamond(t, xf, nk, film); }
+  } else { drawMet(0); ringSplit(h => linesPass(h)); if (t > 173 && t < 179) drawDiamond(t, xf, nk, film); }
   // 浑天仪化成的那颗星：缩成一点之后留在天上，一直亮到最后
   if (t > 209.6 && GLX) {
     const c = xf ? proj(xf(WC)) : projDir(STAR_D), born = ss(210, 211.6, t);
