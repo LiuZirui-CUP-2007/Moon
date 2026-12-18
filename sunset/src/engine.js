@@ -1315,7 +1315,7 @@ function render(t) {
   const drawMet = front => {
     const MET = ss(150.05, 150.4, t) * (1 - ss(172.6, 173.1, t)); if (MET < .01) return;
     ctx.save(); ctx.lineCap = 'round';
-    for (const [A, core, glow, sd] of [[HI, [222, 236, 255], [70, 120, 235], 1], [HS, [255, 230, 206], [236, 84, 52], 2]]) {
+    for (const [A, core, glow, sd] of [[HI, [236, 244, 255], [130, 172, 250], 1], [HS, [255, 238, 222], [252, 140, 110], 2]]) {
       const NT = 40, TL = .62, pts = [], bk = [];
       for (let j = 0; j <= NT; j++) {
         const tau = tt - TL * (j / NT) ** 1.2, ww = xf ? wedW(tau) : 0, X = v => ww > 0 ? lv(v, xf(v), ww) : v, u = windU(tau);
