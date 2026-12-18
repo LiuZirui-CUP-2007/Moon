@@ -295,14 +295,31 @@ const HSC = .37, HCY = -1.0;
 function heartPt(u, side) { const x = 16 * Math.sin(u) ** 3, y = 13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u); return add(add(WC, mul(HE1, side * x * HSC)), [0, HCY + (y + 2.5) * HSC, 0]); }
 // 玫瑰：缠绕戒指的线圈在过门里顺着线流成一朵立体玫瑰——橙线是花，墨线是茎和叶
 const RS0 = 150.76, RS1 = 172.29;
+// 玫瑰按线描画法一笔画成：中心卷紧的花苞，外面三片内瓣、五片外瓣；每片花瓣从花托升起，沿着翻卷的瓣缘走一圈再落回花托
+const PETALS = (() => {
+  const L = [], ga = 2.39996;
+  for (let k = 0; k < 3; k++) L.push({ phi: k * TAU / 3 + .4, w: .95, R: 1.05, H: 1.55, lip: .12, len: 1 });
+  for (let k = 0; k < 5; k++) L.push({ phi: k * TAU / 5 + 1.1, w: .82, R: 2.0, H: 1.05, lip: .45, len: 1.35 });
+  for (let k = 0; k < 5; k++) L.push({ phi: k * TAU / 5 + 1.1 + PI / 5, w: .78, R: 2.75, H: .55, lip: .7, len: 1.6 });
+  let acc = 0; for (const q of L) { q.a = acc; acc += q.len; } for (const q of L) { q.a /= acc; q.b = q.a + q.len / acc; }
+  return L;
+})();
+const RB = .22, BUD = .2;
 function roseBloom(s) {
-  // 每圈 n 片花瓣，越往外越大越张开；花瓣边缘翘起，外圈向外卷
-  const th = s * 6 * TAU, n = s < .35 ? 3 : 5, lobe = .5 - .5 * Math.cos(n * th + s * 9);
-  const r = (.15 + 2.7 * Math.pow(s, .75)) * (.78 + .22 * lobe);
-  const y = .1 + 2.1 * Math.pow(s, .4) * (.7 + .3 * lobe) - 1.6 * Math.pow(s, 3) * (1 - .4 * lobe);
-  return add(WC, [1.25 * r * Math.cos(th), 1.15 * y, 1.25 * r * Math.sin(th)]);
+  const yb = -.75, base = (ang, r) => [r * Math.cos(ang), 0, r * Math.sin(ang)];
+  if (s < BUD) { // 花苞：自下而上收紧的两圈半
+    const u = s / BUD, th = u * 2.5 * TAU, r = .55 * (1 - .55 * u) * (.85 + .15 * Math.sin(3 * th));
+    return add(WC, [1.35 * r * Math.cos(th), 1.25 * (yb + .9 + 1.0 * u), 1.35 * r * Math.sin(th)]);
+  }
+  const u = (s - BUD) / (1 - BUD); let q = PETALS[PETALS.length - 1]; for (const p of PETALS) if (u < p.b) { q = p; break; }
+  const v = clamp((u - q.a) / (q.b - q.a));
+  let ang, r, y;
+  if (v < .28) { const a = E(v / .28); ang = q.phi - q.w; r = lerp(RB, q.R * .92, Math.sin(a * PI / 2)); y = lerp(yb, yb + q.H * .9, a); }
+  else if (v < .72) { const b = (v - .28) / .44, sb = Math.sin(PI * b); ang = q.phi - q.w + 2 * q.w * b; r = q.R * (.92 + .12 * sb) + q.lip * sb; y = yb + q.H * (.9 + .15 * sb) - q.lip * .5 * sb * sb; }
+  else { const a = E((v - .72) / .28); ang = q.phi + q.w; r = lerp(q.R * .92, RB, 1 - Math.cos(a * PI / 2)); y = lerp(yb + q.H * .9, yb, a); }
+  return add(WC, [1.35 * r * Math.cos(ang), 1.25 * y, 1.35 * r * Math.sin(ang)]);
 }
-function stemAt(u) { return add(WC, [.45 * Math.sin(u * PI) + .09 * Math.cos(u * 46), .4 - 6.9 * u, .2 * Math.sin(u * PI * 1.5) + .09 * Math.sin(u * 46)]); }
+function stemAt(u) { return add(WC, [.45 * Math.sin(u * PI) + .09 * Math.cos(u * 46), -1.1 - 3.8 * u, .2 * Math.sin(u * PI * 1.5) + .09 * Math.sin(u * 46)]); }
 function leaf(u, k) {
   const att = stemAt(k ? .7 : .45), dir = nrm(k ? [-1, .6, .35] : [1, .65, -.25]), perp = nrm(cross(dir, [0, 0, 1])), back = cross(dir, perp), a = TAU * u;
   return add(att, add(add(mul(dir, 2.3 * (1 - Math.cos(a)) / 2), mul(perp, .8 * Math.sin(a) * (1 - .3 * Math.cos(a)))), mul(back, .35 * Math.sin(a / 2))));
@@ -314,14 +331,15 @@ function roseStem(s) {
   if (s < .8) return leaf((s - .65) / .15, 1);
   return stemAt(.7 + .3 * (s - .8) / .2);
 }
-const roseK = (t, tau) => tau < RS0 || tau > RS1 || t < 172.4 ? 0 : E(clamp((t - 172.4 - 3 * (tau - RS0) / (RS1 - RS0)) / 2.2));
+// 线圈画出来两秒后就顺着线流进玫瑰：两点半起花苞先成形，边画边开，到 2:52 整朵开满
+const roseK = (t, tau) => tau < RS0 || tau > RS1 ? 0 : E(clamp((t - tau - 1.8) / 2.8));
 // 婚礼物件（戒指、缠绕、浑天仪）整体缓慢旋转；鼓点时轻微胀缩
 function wedYaw(t) { const x = Math.max(0, t - 146); return .17 * (x - (1 - Math.exp(-x))) + .12 * Math.max(0, t - 179.7) ** 1.3 * .3; }
 { const a = .6785 * (1 - E(P(176.5, 172.3, 203))); HE1 = rotY([Math.cos(a), 0, Math.sin(a)], -wedYaw(176.5)); }
 function sW(t) {
   const h = wedHeads(t), az = t < 172.3 ? -.55 + .045 * (t - 145) : .6785 * (1 - E(P(t, 172.3, 203))), back = ss(172.3, 178, t), dist = lerp(15, 27, back) - 3 * ss(190, 201, t);
   const fs = ss(172.3, 177, t);
-  return st0({ ink: h.ink, sun: h.sun, cam: { p: add(WC, [dist * Math.sin(az), 2.6 + 5 * back - 2.5 * ss(195, 203, t), -dist * Math.cos(az)]), q: add(WC, [0, -.3 + 1.5 * back - 1.2 * ss(195, 203, t), 0]) }, so: { c: lv([NX, 5, WC[2] + 150], FILM_SUN, fs), r: lerp(8, 7, fs), o: .9 }, warm: .4, tl: 64, fog: lerp(200, 320, fs) });
+  return st0({ ink: h.ink, sun: h.sun, cam: { p: add(WC, [dist * Math.sin(az), 2.6 + 6 * ss(151, 158, t) * (1 - back) + 5 * back - 2.5 * ss(195, 203, t), -dist * Math.cos(az)]), q: add(WC, [0, -.3 + 1.5 * back - 1.2 * ss(195, 203, t), 0]) }, so: { c: lv([NX, 5, WC[2] + 150], FILM_SUN, fs), r: lerp(8, 7, fs), o: .9 }, warm: .4, tl: 64, fog: lerp(200, 320, fs) });
 }
 // Q/R 余生：黎明，两支笔回到海面，并肩向着落日前行，远山在两侧掠过
 const ZR0 = WC[2] + 14;
@@ -725,7 +743,9 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     }
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
     G.tau[n] = tau; G.P.set(w, n * 3); G.N.set(nv, n * 3);
-    G.w[n] = RW * ribbonOn(tau) * ss(.12, 1.5, t - tau) * (1 - .6 * roseK(t, tau)); G.am[n] = am;
+    if (tau > 144.9 && tau < 150.76) am *= 1 - .8 * ss(160, 168, t); // 戒指淡下去，让玫瑰成为主角
+    const rk0 = roseK(t, tau); if (rk0 > 0 && rk0 < 1) am *= 1 - .9 * ss(0, .12, rk0) * (1 - ss(.7, .98, rk0));
+    G.w[n] = RW * ribbonOn(tau) * ss(.12, 1.5, t - tau) * (1 - .35 * rk0); G.am[n] = am;
     n++;
   }
   G.n = n;
