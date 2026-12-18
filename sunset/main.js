@@ -360,8 +360,32 @@ const Einv = y => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m =
 const windU = tau => -PI / 2 + TAU * P(tau, 150.76, 172.29);
 function windB(t, u, v, r) { const er = [Math.cos(u), 0, Math.sin(u)]; return add(ringB(u), add(mul(er, r * Math.cos(v)), mul([0, 1, 0], r * Math.sin(v)))); }
 function windA(t, u, v, r) { const er = [Math.cos(u), Math.sin(u), 0]; return add(ringA(u), add(mul(er, r * Math.cos(v)), mul([0, 0, 1], r * Math.sin(v)))); }
-const meridian = (k, a, side) => { const ph = k * PI / 8 + (side ? PI : 0); return add(WC, [SPH * Math.sin(a) * Math.cos(ph), SPH * Math.cos(a), SPH * Math.sin(a) * Math.sin(ph)]); };
-const MER_END = [...deepT.slice(1), 201.9];
+// 浑天仪按真的结构织：外层六合仪（子午、地平、外赤道，固定不动），中层三辰仪（赤经、黄道、白道，绕极轴转），内层四游仪（双环，反向转得快些）
+// 每个深钟画一道环：两支笔从同一点出发、各走半圈，在对面会合；换环时笔尖悄悄飞到下一道环的起点，这一小段不留线
+const rotAx = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), d = dot(k, v), x = cross(k, v); return [v[0] * c + x[0] * s + k[0] * d * (1 - c), v[1] * c + x[1] * s + k[1] * d * (1 - c), v[2] * c + x[2] * s + k[2] * d * (1 - c)]; };
+const POLE = nrm([0, Math.cos(.62), Math.sin(.62)]), POLE_P = nrm(cross(POLE, [1, 0, 0]));
+const ARM = (() => {
+  const UP = [0, 1, 0], X = [1, 0, 0], Z = [0, 0, 1], tiltN = (a, ax) => rotAx(POLE, ax, a);
+  const plane = n => { const e1 = nrm(cross(n, Math.abs(n[1]) > .9 ? X : UP)); return [e1, cross(n, e1)]; };
+  const R = [
+    { R: SPH, e: [UP, Z], spin: 0, main: 1 },                              // 子午环：起点就是北极
+    { R: SPH * 1.0, e: [X, Z], spin: 0, main: 1 },                         // 地平环
+    { R: SPH * .985, e: plane(POLE), spin: 0, main: 1 },                   // 外赤道环
+    { R: SPH * .86, e: [POLE, X], spin: .11 },                             // 赤经环（含极轴）
+    { R: SPH * .86, e: plane(tiltN(.41, X)), spin: .11 },                  // 黄道环：和赤道斜 23.5°
+    { R: SPH * .83, e: plane(tiltN(-.5, POLE_P)), spin: .11 },             // 白道环
+    { R: SPH * .7, e: [POLE, POLE_P], spin: -.24 },                        // 四游仪双环
+    { R: SPH * .66, e: [POLE, rotAx(POLE_P, POLE, .5)], spin: -.24 },
+  ];
+  return R.map((r, j) => { const t0 = deepT[j], t1 = j < 7 ? deepT[j + 1] : 201.15, dur = j < 7 ? Math.min(2.25, t1 - t0 - .5) : t1 - t0; return { ...r, t0, t1, done: t0 + dur, dur }; });
+})();
+// 浑天仪第 j 道环上角度 θ 处（物件坐标，不含环自己的转动）
+const armPt = (j, th) => { const r = ARM[j]; return add(WC, add(mul(r.e[0], r.R * Math.cos(th)), mul(r.e[1], r.R * Math.sin(th)))); };
+// 画完之后各层慢慢转起来（先缓后匀）
+const armAng = (j, t) => { const x = Math.max(0, t - ARM[j].done); return ARM[j].spin * (x - 1.5 * (1 - Math.exp(-x / 1.5))); };
+const armOf = tau => { if (tau < deepT[0] - .01 || tau > 201.2) return -1; for (let j = 7; j >= 0; j--) if (tau >= ARM[j].t0) return tau <= ARM[j].done + .01 ? j : -2; return -1; };
+const armSpin = (j, t, v) => { const a = armAng(j, t); return a ? add(WC, rotAx(sub(v, WC), POLE, a)) : v; };
+const MER_END = ARM.map(r => r.done);
 function wedHeads(t) {
   if (t < 150.05) return { ink: ringA(-PI / 2 + TAU * E(P(t, 145.1, 149.6))), sun: ringB(-PI / 2 - TAU * E(P(t, 145.3, 149.9))) };
   if (t < 172.29) {
@@ -379,9 +403,11 @@ function wedHeads(t) {
     const k = E(P(t, 178.3, deepT[0] - .03)), ei = ringA2(-PI / 2), es = ringB2(-PI / 2);
     return { ink: bez(ei, add(WC, [-10, 1, -3]), NP, k), sun: bez(es, add(WC, [10, 1, -3]), NP, k) };
   }
-  let j = bs(deepT, t); j = clamp(j, 0, 7);
-  const u = E(P(t, deepT[j], MER_END[j])), a = j % 2 ? PI * (1 - u) : PI * u;
-  return { ink: meridian(j, a, 0), sun: meridian(j, a, 1) };
+  let j = bs(deepT, t); j = clamp(j, 0, 7); const r = ARM[j];
+  if (t <= r.done) { const u = E(P(t, r.t0, r.done)); return { ink: armPt(j, PI * u), sun: armPt(j, -PI * u) }; }
+  // 换环：两支笔从这道环的会合点飞到下一道环的起点（不留线）
+  const k = E(P(t, r.done, r.t1)), e = armPt(j, PI), n = j < 7 ? armPt(j + 1, 0) : e, mid = add(lv(e, n, .5), mul(nrm(sub(lv(e, n, .5), WC)), 1.5));
+  return { ink: bez(e, mid, n, k), sun: bez(e, mid, n, k) };
 }
 // 爱心：画在物件坐标里，朝向按 176 秒时镜头的方向算好，画的时候正对镜头
 let HE1 = [1, 0, 0];
@@ -1116,6 +1142,7 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     // 飞进落日：整套婚礼笔迹一路缓缓淡去，不再一下消失
     if (tau > 144.5 && tau < 202.6) am *= 1 - ss(211.4, 212.6, t);
     if (tau < 145.8 && t > 201.2) am *= 1 - ss(201.24, 201.9, t); // 婚礼起笔那一小段是从海面过渡进浑天仪的，浑天仪一飞就会被拉长，先收掉
+    { const aj = armOf(tau); if (aj === -2) am = 0; else if (aj >= 0 && t > ARM[aj].done) { w = armSpin(aj, t, w); nv = rotAx(nv, POLE, armAng(aj, t)); } }
     if (xf) {
       const rk = roseK(t, tau); if (rk > 0) { const s = (tau - RS0) / (RS1 - RS0); w = lv(w, A === HS ? roseBloom(s) : roseStem(s), rk); }
       const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am *= 1 - .7 * ss(.25, 1, flyK(t)) * k; }
@@ -1884,15 +1911,23 @@ function render(t) {
   // 浑天仪：已经画完的经线泛起金光
   if (t > 179.6 && t < 212.5) {
     const a = 1 - ss(210.4, 212, t);
-    deepT.forEach((tb, j) => {
-      const done = P(t, MER_END[j] - .2, MER_END[j] + .8); if (done <= 0) return;
-      const pts = []; for (let i = 0; i <= 96; i++) { const q = i / 96 * TAU; pts.push(add(WC, [SPH * Math.sin(q) * Math.cos(j * PI / 8), SPH * Math.cos(q), SPH * Math.sin(q) * Math.sin(j * PI / 8)])); }
-      ctx.save(); ctx.shadowColor = rgba(goldC, .9 * a); ctx.shadowBlur = 16 * scale * dpr;
-      // 只描前半球：后半球的金线会盖住里面的戒指
-      const al = .55 * a * done * (.7 + .3 * Math.exp(-(t - MER_END[j]) / 1.5)); let run = [];
-      for (const w of pts.map(xf || (p => p))) { const q = LZ && proj(w); if (!LZ || (q && q[2] < LZ[2])) run.push(w); else { if (run.length > 1) poly3(run, goldC, al, .035); run = []; } }
-      if (run.length > 1) poly3(run, goldC, al, .035); ctx.restore();
+    const X = xf || (p => p);
+    // 只描前半球：后半球的金线会盖住里面的戒指
+    const front = (pts, al, w, c = goldC) => { let run = []; for (const v of pts.map(X)) { const q = LZ && proj(v); if (!LZ || (q && q[2] < LZ[2])) run.push(v); else { if (run.length > 1) poly3(run, c, al, w, 1); run = []; } } if (run.length > 1) poly3(run, c, al, w, 1); };
+    const TICK = mixC(goldC, [255, 250, 235], .6);
+    ctx.save(); ctx.shadowColor = rgba(goldC, .9 * a); ctx.shadowBlur = 16 * scale * dpr;
+    ARM.forEach((r, j) => {
+      const done = P(t, r.done - .2, r.done + .8); if (done <= 0) return;
+      const al = (r.main ? .55 : .4) * a * done * (.7 + .3 * Math.exp(-(t - r.done) / 1.5)), S = v => armSpin(j, t, v);
+      const pts = []; for (let i = 0; i <= 96; i++) pts.push(S(armPt(j, i / 96 * TAU)));
+      front(pts, al, r.main ? .04 : .03);
+      // 外层三环刻上刻度：每 15° 一短刻，每 90° 一长刻
+      if (r.main) for (let i = 0; i < 24; i++) { const th = i / 24 * TAU, p = armPt(j, th), L = i % 6 ? .32 : .7; front([p, add(WC, mul(sub(p, WC), 1 + L / r.R))], Math.min(1, al * 1.6), .045, TICK); }
     });
+    // 极轴：外赤道环画完后穿过球心
+    const pa = P(t, ARM[2].done - .1, ARM[2].done + .9);
+    if (pa > 0) { const L = SPH * 1.12 * E(pa), e0 = add(WC, mul(POLE, -L)), e1 = add(WC, mul(POLE, L)), pts = []; for (let i = 0; i <= 24; i++) pts.push(lv(e0, e1, i / 24)); front(pts, .7 * a * pa, .04, TICK); }
+    ctx.restore();
   }
   drawLyricFX(t, st, nk, film, inkC, sunC, goldC, silvC, xf);
   drawMet(1);
