@@ -31,6 +31,15 @@ body.show.started #bar{opacity:1;pointer-events:auto}
 #time{font-variant-numeric:tabular-nums;font-size:13px;min-width:96px;text-align:right}
 #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:rgba(10,9,8,.7);padding:6px 14px;border-radius:2px;font-size:13px;opacity:0;transition:opacity .3s}
 #toast.on{opacity:1}
+#lyp{position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:rgba(10,9,8,.55)}
+#lyp.on{display:flex}
+#lyp>div{width:min(560px,92vw);background:#efe8da;color:#2b2a2e;padding:20px 22px;border-radius:3px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#lyp h2{margin:0 0 6px;font:600 17px "Noto Serif SC",serif;letter-spacing:.1em}
+#lyp p{margin:0 0 10px;font-size:13px;color:#6a6258}
+#lyt{width:100%;height:min(46vh,380px);resize:vertical;border:1px solid #c9bea9;background:#f7f2e8;color:#2b2a2e;font:15px/1.7 "Noto Serif SC",serif;padding:10px 12px;border-radius:2px}
+#lyp .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+#lyp button{font:600 14px "Noto Serif SC",serif;padding:8px 18px;min-height:38px;border:0;border-radius:2px;cursor:pointer;background:#d9cfbd;color:#2b2a2e}
+#lyp #lysave{background:#b8432a;color:#fbf5ea}
 </style>
 </head>
 <body>
@@ -38,10 +47,16 @@ body.show.started #bar{opacity:1;pointer-events:auto}
 <div id="gate">
   <h1>落日亲吻银光海</h1>
   <button id="go" disabled>载入中</button>
-  <div id="tip">空格 暂停　← → 快退快进　F 全屏　[ ] 微调音画同步</div>
+  <div id="tip">空格 暂停　← → 快退快进　F 全屏　L 填写歌词　[ ] 微调音画同步</div>
 </div>
-<div id="bar"><button id="pp" aria-label="暂停">❚❚</button><div id="track"><i></i><div id="fill"></div></div><span id="time">0:00 / 4:37</span><button id="fs" aria-label="全屏">⛶</button></div>
+<div id="bar"><button id="pp" aria-label="暂停">❚❚</button><div id="track"><i></i><div id="fill"></div></div><span id="time">0:00 / 4:37</span><button id="ly" aria-label="填写歌词">词</button><button id="fs" aria-label="全屏">⛶</button></div>
 <div id="toast"></div>
+<div id="lyp"><div>
+  <h2>填写歌词</h2>
+  <p>按段落粘贴：[主歌1] [主歌2] [导歌] [副歌A] [副歌B] 下面每行一句，每句会对到旋律的拍子上，五轮副歌共用副歌的词，间奏仍写诗。也可以写成 [01:23.45]歌词 指定时间。歌词只存在这台设备的浏览器里。</p>
+  <textarea id="lyt" spellcheck="false"></textarea>
+  <div class="row"><button id="lyclear">清空</button><button id="lyclose">取消</button><button id="lysave">保存</button></div>
+</div></div>
 <script src="data.js"></script>
 <script src="main.js"></script>
 </body>
