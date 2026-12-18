@@ -38,7 +38,7 @@ const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(na
 const STREAM = true;
 async function load() {
   // 所有设备都直接流式播放：不用先整首下载、解码，点开就能放
-  if (STREAM) { useElement(); go.disabled = false; go.textContent = '播 放'; return; }
+  if (STREAM) { useElement(); go.textContent = '载入中'; await assetsReady; go.disabled = false; go.textContent = '播 放'; return; }
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   } catch (e) { actx = new (window.AudioContext || window.webkitAudioContext)(); }

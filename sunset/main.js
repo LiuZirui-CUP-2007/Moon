@@ -134,7 +134,7 @@ function drawLyricFX(t, st, nk, film, inkC, sunC, goldC, silvC, xf) {
       L.n.forEach((tn, j) => { for (let m = 0; m < 4; m++) { const u = (t - tn - m * .1) / 1.6; if (u < 0 || u > 1) continue; const h = hash(j * 7.1 + m * 2.3 + rep), y0 = H * (.25 + .5 * h), x1 = -200 + (W + 500) * E(u), len0 = 420 + 320 * h;
         const g = ctx.createLinearGradient(x1 - len0, 0, x1, 0); const wc = mixC(mixC(inkC, silvC, .55), [255, 250, 240], nk); g.addColorStop(0, rgba(wc, 0)); g.addColorStop(1, rgba(wc, .75 * Math.sin(PI * u)));
         ctx.strokeStyle = g; ctx.lineWidth = 1.8 + 1.4 * h; ctx.beginPath(); for (let s = 0; s <= 16; s++) { const x = x1 - len0 * (1 - s / 16), y = y0 + 26 * Math.sin(x / 170 + h * 9) - 30 * u; s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
-        for (let q = 0; q < 2; q++) { const x = x1 - len0 * .2 * q, y = y0 + 26 * Math.sin(x / 170 + h * 9) - 30 * u - 8; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 6 + q + h * 9); ctx.fillStyle = rgba(rep === 3 ? sunC : mixC(sunC, LIGHT, .35), .7 * Math.sin(PI * u)); ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.4, 0, 0, TAU); ctx.fill(); ctx.restore(); } } });
+        for (let q = 0; q < 2; q++) { const x = x1 - len0 * .2 * q, y = y0 + 26 * Math.sin(x / 170 + h * 9) - 30 * u - 8; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 6 + q + h * 9); if (!drawA('petal' + ((j + m + q) % 6), nk, -11, -11 * Math.abs(Math.sin(t * 5 + h * 9 + q)), 22, 22 * Math.abs(Math.sin(t * 5 + h * 9 + q)) + 1, .9 * Math.sin(PI * u))) { ctx.fillStyle = rgba(rep === 3 ? sunC : mixC(sunC, LIGHT, .35), .7 * Math.sin(PI * u)); ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.4, 0, 0, TAU); ctx.fill(); } ctx.restore(); } } });
     }
     if (L.key === 'ca2') { // 沙漠有海：沙丘线化成海浪
       const mid = L.n[Math.floor(L.n.length / 2)] || (L.a + L.b) / 2, q0 = at3(CQ, L.a), f0 = nrm([CAM.f[0], 0, CAM.f[2]]), r0 = [f0[2], 0, -f0[0]], S0 = D / 10 * big;
@@ -293,11 +293,11 @@ function sG(t) {
   const u = t - 80.05;
   return st0({ ink: inkG(t), sun: sunG(t), cam: { p: [NX, lerp(3.3, 7.5, E(P(u, 0, 4.3))), lerp(ZR - 8, ZR + 5, E(P(u, 0, 4.3)))], q: [NX, 9.5, ZR + 28] }, so: { c: [NX, 13, ZR + 64], r: 8, o: .9 }, warm: .3 + .4 * P(u, 2.8, 4.3), roll: .05 * Math.sin(u * 1.4) });
 }
-// H 升调副歌：太阳近在眼前，橙线绕日画出随鼓点起伏的日冕，墨线在倾斜的轨道上环绕
+// H 升调副歌：太阳近在眼前，橙线绕日画圈，每个鼓点在线上开一片花瓣，一圈下来拼成太阳花；墨线在倾斜的轨道上环绕
 const SH = [NX, 13, ZR + 64];
 function sunH(t) {
   const u = t - 84.336, th = PI / 2 + .56 * u, B = ss(95.04, 96.2, t);
-  const r = 10.5 + 1.6 * B + (1.5 + 1.4 * B) * Math.min(1.4, beatEnv(t, .16)) + .4 * Math.sin(16 * th) * Math.min(1, amp('合唱', t) * 2);
+  const r = 10.5 + 1.6 * B; // 半径平滑：鼓点不再让线跳出锯齿，改由线上开出的花瓣表现
   return [SH[0] + r * Math.cos(th), SH[1] + r * Math.sin(th), SH[2]];
 }
 function inkH(t) {
@@ -529,6 +529,21 @@ const wedW = tau => ss(144.9, 145.7, tau) * (1 - ss(201.3, 202.6, tau));
 
 // ---------- 由事件派生的立体元素 ----------
 const RIP = []; // 水面涟漪 {t,c,R,dur,o,n,col}
+// 太阳花的花瓣：升调副歌里的低音鼓与重音鼓点（去掉过密的）
+const SUNP = [];
+{ const raw = bdT.concat(accDrum.map(r => r[0])).filter(x => x > 84.336 && x < 105.86).sort((a, b) => a - b); for (const x of raw) if (!SUNP.length || x - SUNP[SUNP.length - 1] > .2) SUNP.push(x); }
+// 太阳花瓣：鼓点瓣长在笔尖；最后两拍沿圈补满缺口，再在日轮边开一圈内层瓣，整朵插满
+const SUNF = [];
+if (SUNP.length) {
+  const thOf = t => PI / 2 + .56 * (t - 84.336), N = SUNP.length;
+  SUNP.forEach((tk, k) => SUNF.push({ t: tk, th: thOf(tk), r: 0, L: 3.1 * (.85 + .3 * hash(k * 3.7)), tf: 105.86 + .045 * k, id: k }));
+  const tA = SUNP[N - 2] || 104.89, tB = SUNP[N - 1] || 105.47, fall0 = 105.86 + .045 * N;
+  const angs = SUNF.map(q => ((q.th % TAU) + TAU) % TAU).sort((a, b) => a - b), step = TAU / 30, fills = [];
+  angs.forEach((a, i) => { const b = i + 1 < angs.length ? angs[i + 1] : angs[0] + TAU, n = Math.floor((b - a) / step); for (let m = 1; m <= n; m++) fills.push(a + (b - a) * m / (n + 1)); });
+  fills.forEach((th, j) => SUNF.push({ t: tA + .5 * (((th - PI / 2) % TAU + TAU) % TAU) / TAU * (tB - tA) / .5, th, r: 11.3, L: 2.8 * (.85 + .3 * hash(j * 5.1 + 2)), tf: fall0 + .03 * j, id: N + j }));
+  for (let j = 0; j < 26; j++) { const th = PI / 2 + (j + .5) / 26 * TAU; SUNF.push({ t: tB + .18 * j / 26, th, r: 7.7, L: 2.5 * (.85 + .3 * hash(j * 7.3 + 5)), tf: fall0 + .03 * (fills.length + j), id: N + 40 + j, inner: 1 }); }
+  SUNF.sort((a, b) => a.t - b.t);
+}
 const RINGS = []; // 空中光环 {t,c,e1,e2,R0,R,dur,o,col}
 const inkAt = t => at3(HI, t);
 RIP.push({ t: 35.764, c: M, R: 9, dur: 5, o: .8, n: 4, col: 'i' });
@@ -732,6 +747,68 @@ for (let j = 0; j < 7; j++) BIRDS.push({ o: [(hash(j * 4.1) - .5) * 14, 5 + 4 * 
 initPetals();
 RIP.sort((a, b) => a.t - b.t); RIPt.length = 0; RIP.forEach(r => RIPt.push(r.t));
 
+// ---------- 生图素材：预加载、日/黄昏两套交叉淡化；加载失败时退回原来的程序绘制 ----------
+const ASSET_LIST = [
+  ...[0, 1, 2, 3].map(i => 'sunpetal' + i), 'rosebud', 'roseopen', 'irisbud', 'irisopen',
+  ...[0, 1, 2, 3, 4, 5].map(i => 'petal' + i), ...[0, 1, 2].map(i => 'heart' + i),
+  ...[0, 1, 2, 3, 4, 5].map(i => 'cloud' + i), 'riverlamp', 'skylamp', 'bird0', 'bird1', 'bird2', 'rosewindow',
+];
+const ASSET = {};
+const assetsReady = new Promise(res => {
+  const files = []; for (const n of ASSET_LIST) for (const v of ['day', 'night']) files.push([n, v]); files.push(['paper', 'day']);
+  let left = files.length; const done = () => { if (--left === 0) res(); };
+  for (const [n, v] of files) {
+    const im = new Image(); (ASSET[n] = ASSET[n] || {})[v] = null;
+    im.onload = () => { (im.decode ? im.decode() : Promise.resolve()).catch(() => { }).then(() => { ASSET[n][v] = im; done(); }); };
+    im.onerror = done; im.src = 'assets/' + n + '_' + v + '.webp';
+  }
+  setTimeout(res, 9000);
+});
+const AIMG = (n, v = 'day') => ASSET[n] && ASSET[n][v] || null;
+const hasA = n => !!(AIMG(n, 'day') && AIMG(n, 'night'));
+// 以 (x,y) 为原点画一张素材：白天与黄昏两套按 nk 交叉淡化
+function drawA(n, nk, x, y, w, h, a = 1) {
+  const d = AIMG(n, 'day'), m = AIMG(n, 'night'); if (!d || !m) return false;
+  const ga = ctx.globalAlpha;
+  if (nk < .995) { ctx.globalAlpha = ga * a * (1 - nk); ctx.drawImage(d, x, y, w, h); }
+  if (nk > .005) { ctx.globalAlpha = ga * a * nk; ctx.drawImage(m, x, y, w, h); }
+  ctx.globalAlpha = ga; return true;
+}
+assetsReady.then(() => { try { if (paper) buildTextures(); } catch (e) { } lastT = -1; });
+// 海鸥骨骼：把平展翅膀那一帧切成 身体 / 左右内翼 / 左右外翼，按肩、腕两个关节连续转动，代替三帧硬切
+const BIRD_J = { sl: [102, 100], sr: [136, 100], wl: 58, wr: 180 };
+const BRIG = {};
+function birdRig(v) {
+  if (BRIG[v] !== undefined) return BRIG[v];
+  const im = AIMG('bird1', v); if (!im) return null;
+  const part = (x0, x1, f0, f1) => { // x0..x1 内不透明，两端各 f0/f1 像素羽化
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.drawImage(im, 0, 0, 256, 256); g.globalCompositeOperation = 'destination-in';
+    const lg = g.createLinearGradient(0, 0, 256, 0), st = (x, a) => lg.addColorStop(Math.min(1, Math.max(0, x / 256)), `rgba(0,0,0,${a})`);
+    if (f0) { st(x0 - f0, 0); st(x0, 1); } else st(0, 1);
+    if (f1) { st(x1, 1); st(x1 + f1, 0); } else st(1 * 256, 1);
+    g.fillStyle = lg; g.fillRect(0, 0, 256, 256); return c;
+  };
+  const J = BIRD_J;
+  return BRIG[v] = { B: part(J.sl[0] - 4, J.sr[0] + 4, 8, 8), LI: part(J.wl, J.sl[0] + 6, 6, 6), LO: part(-9, J.wl + 3, 0, 6), RI: part(J.sr[0] - 6, J.wr, 6, 6), RO: part(J.wr - 3, 265, 6, 0) };
+}
+// 以 (cx,cy) 为身体中心、w 为整只鸟宽度画一只扇翅的海鸥；a1 肩角、a2 腕角（向上为正），roll 横滚，bob 身体起伏
+function drawBird(nk, cx, cy, w, a1, a2, roll, bob, a) {
+  const k = w / 256, J = BIRD_J, ga = ctx.globalAlpha;
+  for (const [v, wv] of [['day', 1 - nk], ['night', nk]]) {
+    if (wv < .005) continue; const R = birdRig(v); if (!R) return false;
+    ctx.save(); ctx.globalAlpha = ga * a * wv; ctx.translate(cx, cy); ctx.rotate(roll); ctx.scale(k, k); ctx.translate(-118, -100 + bob);
+    for (const sd of [-1, 1]) {
+      const S = sd < 0 ? J.sl : J.sr, wx = sd < 0 ? J.wl : J.wr, cs = Math.cos(a1);
+      ctx.save(); ctx.translate(S[0], S[1]); ctx.rotate(-sd * a1); ctx.scale(.8 + .2 * cs, 1); ctx.translate(-S[0], -S[1]);
+      ctx.drawImage(sd < 0 ? R.LI : R.RI, 0, 0);
+      ctx.translate(wx, S[1]); ctx.rotate(-sd * a2); ctx.scale(.85 + .15 * Math.cos(a2), 1); ctx.translate(-wx, -S[1]);
+      ctx.drawImage(sd < 0 ? R.LO : R.RO, 0, 0); ctx.restore();
+    }
+    ctx.drawImage(R.B, 0, 0); ctx.restore();
+  }
+  ctx.globalAlpha = ga; return true;
+}
 // ---------- 渲染 ----------
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 let scale = 1, ox = 0, oy = 0, dpr = 1, paper, night, CLOUD = [];
@@ -740,11 +817,11 @@ function buildTextures() {
   const pw = Math.round(W * scale * dpr), ph = Math.round(H * scale * dpr);
   paper = mkCanvas(pw, ph); const p = paper.getContext('2d');
   p.fillStyle = '#efe8da'; p.fillRect(0, 0, pw, ph);
-  const id = p.getImageData(0, 0, pw, ph), d = id.data;
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < d.length; i += 4) { const n = (rnd() - .5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n * .9; }
-  p.putImageData(id, 0, 0);
-  p.globalAlpha = .05; p.strokeStyle = '#8a7a60';
+  const PT = typeof AIMG === 'function' ? AIMG('paper') : null;
+  if (PT) { const pat = p.createPattern(PT, 'repeat'); pat.setTransform && pat.setTransform(new DOMMatrix().scale(scale * dpr * 1.1)); p.fillStyle = pat; p.fillRect(0, 0, pw, ph); }
+  else { const id = p.getImageData(0, 0, pw, ph), d = id.data; for (let i = 0; i < d.length; i += 4) { const n = (rnd() - .5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n * .9; } p.putImageData(id, 0, 0); }
+  p.globalAlpha = PT ? .025 : .05; p.strokeStyle = '#8a7a60';
   for (let i = 0; i < 900; i++) { const x = rnd() * pw, y = rnd() * ph, a = rnd() * TAU, l = (4 + rnd() * 22) * scale * dpr; p.lineWidth = (.4 + rnd()) * scale * dpr; p.beginPath(); p.moveTo(x, y); p.quadraticCurveTo(x + Math.cos(a + .6) * l * .5, y + Math.sin(a + .6) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); p.stroke(); }
   p.globalAlpha = 1;
   for (let i = 0; i < 7; i++) { const gx = rnd() * pw, gy = rnd() * ph, g = p.createRadialGradient(gx, gy, 0, gx, gy, pw * (.2 + rnd() * .3)); g.addColorStop(0, 'rgba(190,170,140,.05)'); g.addColorStop(1, 'rgba(190,170,140,0)'); p.fillStyle = g; p.fillRect(0, 0, pw, ph); }
@@ -1078,14 +1155,17 @@ function drawPetals(t, xf, nk) {
     ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr); ctx.translate(s[0], s[1]); ctx.rotate(spin);
     // 落到心上的花瓣变成一颗颗朝向镜头的小爱心：大心转到侧面时，看到的仍是小爱心
     const m = ss(.55, 1, k);
-    if (m < 1) {
+    const PA = hasA('petal0') && hasA('heart0');
+    if (m < 1 && PA) { ctx.save(); ctx.scale(1, flip); drawA('petal' + (q.shade * 2 + (q.h2 > .5 ? 1 : 0)), nk, -px * 1.25, -px * 1.25, px * 2.5, px * 2.5, .97 * a * (1 - m) * (1 - .5 * fk)); ctx.restore(); }
+    else if (m < 1) {
       ctx.fillStyle = rgba(c, .95 * a * (1 - m)); ctx.beginPath(); ctx.ellipse(0, 0, px, px * .62 * flip, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = rgba(mixC(c, LIGHT, .45), .55 * a * (1 - m)); ctx.beginPath(); ctx.ellipse(-px * .25, -px * .12 * flip, px * .45, px * .22 * flip, 0, 0, TAU); ctx.fill();
     }
     if (m > 0) {
       ctx.rotate(-spin + (q.h0 - .5) * .5 * (1 - m * .6)); const hs = px * (.9 + .25 * m) * (1 + .1 * drums(t)) * (.8 + .4 * m * q.h2);
+      if (PA) { drawA('heart' + q.shade, nk, -hs * 1.3, -hs * 1.3, hs * 2.6, hs * 2.6, a * m); if (fk > .01) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = rgba(GOLDN, .5 * fk * a * m); heartPath(hs); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } } else {
       heartPath(hs); ctx.fillStyle = rgba(c, .97 * a * m); ctx.fill(); ctx.strokeStyle = rgba(mixC(c, PC[0], .6), .7 * a * m); ctx.lineWidth = .6; ctx.stroke();
-      ctx.fillStyle = rgba(mixC(c, LIGHT, .55), .6 * a * m); ctx.beginPath(); ctx.ellipse(-hs * .32, -hs * .28, hs * .2, hs * .12, -.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba(mixC(c, LIGHT, .55), .6 * a * m); ctx.beginPath(); ctx.ellipse(-hs * .32, -hs * .28, hs * .2, hs * .12, -.6, 0, TAU); ctx.fill(); }
     }
   }
   ctx.restore();
@@ -1226,7 +1306,10 @@ function render(t) {
         list.push([s[2], s[0], s[1], sw, (ix * 7 + iz * 3) & 3, h]);
       }
       list.sort((a, b) => b[0] - a[0]);
-      for (const [z, x, y, sw, k, h] of list) { ctx.globalAlpha = amt * .3 * clamp((z - 18) / 40) * clamp(1.35 - z / 430); ctx.drawImage(CLOUD[k], x - sw / 2, y - sw * .21, sw, sw * .43); }
+      const CA = [0, 1, 2, 3, 4, 5].every(i => hasA('cloud' + i)) ? [0, 1, 2, 3, 4, 5].map(i => AIMG('cloud' + i)) : null;
+      for (const [z, x, y, sw, k, h] of list) { const fz = clamp((z - 18) / 40) * clamp(1.35 - z / 430);
+        if (CA) { ctx.globalAlpha = amt * .62 * fz; ctx.drawImage(CA[Math.floor(h * 97) % 6], x - sw / 2, y - sw * .27, sw, sw * .5); }
+        else { ctx.globalAlpha = amt * .3 * fz; ctx.drawImage(CLOUD[k], x - sw / 2, y - sw * .21, sw, sw * .43); } }
       ctx.globalAlpha = 1;
     }
   }
@@ -1324,6 +1407,7 @@ function render(t) {
       if (r) { const g = ctx.createRadialGradient(r[0], r[1], 0, r[0], r[1], sz * 3); g.addColorStop(0, rgba(WARM, .5 * a * ig)); g.addColorStop(1, rgba(WARM, 0)); ctx.fillStyle = g; ctx.save(); ctx.translate(r[0], r[1]); ctx.scale(.45, 1.8); ctx.translate(-r[0], -r[1]); ctx.fillRect(r[0] - sz * 3, r[1] - sz * 3, sz * 6, sz * 6); ctx.restore(); }
       const g = ctx.createRadialGradient(s[0], s[1] - sz * .5, 0, s[0], s[1] - sz * .5, sz * 4.5); g.addColorStop(0, rgba(FL, .9 * a * ig * fl)); g.addColorStop(.2, rgba(WARM, .4 * a * ig)); g.addColorStop(1, rgba(WARM, 0));
       ctx.fillStyle = g; ctx.fillRect(s[0] - sz * 4.5, s[1] - sz * 5, sz * 9, sz * 9);
+      if (hasA('riverlamp')) { const w2 = sz * 2.7; drawA('riverlamp', nk, s[0] - w2 / 2, s[1] - w2 * .62, w2, w2, a * (.55 + .45 * ig)); continue; }
       ctx.fillStyle = rgba(mixC(SIL, [244, 132, 118], .35 + .55 * ig * fl), .9 * a); ctx.beginPath();
       ctx.moveTo(s[0] - sz, s[1] - sz * .15); ctx.lineTo(s[0] - sz * .55, s[1] - sz * .75); ctx.lineTo(s[0] - sz * .25, s[1] - sz * .3); ctx.lineTo(s[0], s[1] - sz * .95); ctx.lineTo(s[0] + sz * .25, s[1] - sz * .3); ctx.lineTo(s[0] + sz * .55, s[1] - sz * .75); ctx.lineTo(s[0] + sz, s[1] - sz * .15); ctx.quadraticCurveTo(s[0], s[1] + sz * .3, s[0] - sz, s[1] - sz * .15); ctx.fill();
       ctx.fillStyle = rgba(FL, a * ig * fl); ctx.beginPath(); ctx.arc(s[0], s[1] - sz * .45, Math.max(.7, sz * .16), 0, TAU); ctx.fill();
@@ -1336,6 +1420,7 @@ function render(t) {
       const a = vis * ig * clamp(1.2 - s[2] / 160) * clamp((s[2] - 2) / 4), fl = .85 + .15 * Math.sin(7 * t + L.ph);
       const g = ctx.createRadialGradient(s[0], s[1], 0, s[0], s[1], sz * 4); g.addColorStop(0, rgba(FL, .6 * a * fl)); g.addColorStop(.3, rgba(WARM, .25 * a)); g.addColorStop(1, rgba(WARM, 0));
       ctx.fillStyle = g; ctx.fillRect(s[0] - sz * 4, s[1] - sz * 4, sz * 8, sz * 8);
+      if (hasA('skylamp')) { const w2 = sz * 1.9; drawA('skylamp', nk, s[0] - w2 / 2, s[1] - w2 * .55, w2, w2, a * (.6 + .4 * fl)); continue; }
       const gg = ctx.createLinearGradient(0, s[1] - sz * .8, 0, s[1] + sz * .6); gg.addColorStop(0, rgba([214, 104, 66], a)); gg.addColorStop(1, rgba(FL, a * fl));
       ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(s[0] - sz * .42, s[1] - sz * .7); ctx.quadraticCurveTo(s[0], s[1] - sz * .9, s[0] + sz * .42, s[1] - sz * .7); ctx.lineTo(s[0] + sz * .32, s[1] + sz * .55); ctx.lineTo(s[0] - sz * .32, s[1] + sz * .55); ctx.closePath(); ctx.fill();
     }
@@ -1346,9 +1431,15 @@ function render(t) {
       for (const B of BIRDS) {
         const tb = t - 215.6, c = add(m, [B.o[0] + 1.2 * Math.sin(.4 * tb + B.ph), B.o[1] + .5 * Math.sin(.6 * tb + B.ph), B.o[2] + B.sp * tb * 1.6 - 6]);
         const s = proj(c); if (!s || s[2] < 2) continue;
-        const fp = TAU * (t - beatT[Math.max(0, bs(beatT, t))]) / .81, glide = .5 + .5 * Math.sin(.9 * t + B.ph), fl = Math.sin(fp + B.ph) * (1 - .7 * glide);
+        const jb = Math.max(0, bs(beatT, t)), bp = jb + clamp((t - beatT[jb]) / ((beatT[jb + 1] || beatT[jb] + .81) - beatT[jb])); // 节拍相位连续，不在拍点跳变
+        const fp = TAU * bp + B.ph, glide = ss(.2, .8, .5 + .5 * Math.sin(.35 * t + B.ph)), fl = Math.sin(fp + .3 * Math.sin(fp)) * (1 - .8 * glide);
         const tip = sd => add(c, [sd * .95, .38 * fl - .05, -.18]), el = sd => add(c, [sd * .42, .14 * fl + .08, -.04]);
         const P5 = [tip(-1), el(-1), c, el(1), tip(1)].map(v => proj(v)); if (P5.some(v => !v)) continue;
+        if (hasA('bird1')) {
+          const w2 = FF * 2.3 / s[2], a1 = .1 + .55 * fl, a2 = .08 + .45 * Math.sin(fp - .9 + .3 * Math.sin(fp - .9)) * (1 - .8 * glide); // 外翼比内翼慢半拍，像真的鞭打
+          const roll = .22 * Math.cos(.4 * tb + B.ph) + .05 * Math.sin(.6 * tb + B.ph * 2);
+          if (drawBird(nk, s[0], s[1], w2, a1, a2, roll, 7 * fl, .95 * ba * clamp(1.3 - s[2] / 90))) continue;
+        }
         ctx.strokeStyle = rgba(SIL, .85 * ba * clamp(1.3 - s[2] / 90)); ctx.lineWidth = clamp(FF * .1 / s[2], 1, 3.6);
         ctx.beginPath(); ctx.moveTo(P5[0][0], P5[0][1]); ctx.quadraticCurveTo(P5[1][0], P5[1][1], P5[2][0], P5[2][1]); ctx.quadraticCurveTo(P5[3][0], P5[3][1], P5[4][0], P5[4][1]); ctx.stroke();
       }
@@ -1408,6 +1499,7 @@ function render(t) {
   flushRibbons();
   // 线上长出的小玫瑰：贴图，始终朝向镜头；先是花苞，一秒多开成盛开的样子
   if (t > 151.3 && t < 207) {
+    if (!ROSE_SPR?.asset && hasA('roseopen') && hasA('irisopen')) ROSE_SPR = { asset: 1, p: [AIMG('rosebud'), AIMG('roseopen')], n: [AIMG('rosebud', 'night'), AIMG('roseopen', 'night')], ip: [AIMG('irisbud'), AIMG('irisopen')], in: [AIMG('irisbud', 'night'), AIMG('irisopen', 'night')] };
     if (!ROSE_SPR) ROSE_SPR = { p: [mkRoseSprite(PAL_SUN, 0), mkRoseSprite(PAL_SUN, 1)], n: [mkRoseSprite(PAL_SUNN, 0), mkRoseSprite(PAL_SUNN, 1)],
       ip: [mkIrisSprite(PAL_IRIS, 0), mkIrisSprite(PAL_IRIS, 1)], in: [mkIrisSprite(PAL_IRISN, 0), mkIrisSprite(PAL_IRISN, 1)] };
     const fk = flyK(t), list = [];
@@ -1437,6 +1529,23 @@ function render(t) {
   drawBeads(G_I, BEADS_I, tt, inkC, goldC); drawBeads(G_S, BEADS_S, tt, sunC, goldC);
   drawPulses(G_I, tt, goldC); drawPulses(G_S, tt, mixC(sunC, LIGHT, .5));
   // ===== 分段加料 =====
+  // 太阳花：升调副歌里每个鼓点，橙线笔尖处开出一片花瓣，尖朝外；出段时一片片飘落进海里
+  if (t > 84.3 && t < 116 && SUNF.length) {
+    const img0 = hasA('sunpetal0');
+    for (const q of SUNF) {
+      const tk = q.t; if (t < tk) break;
+      const k = q.id, d = t - tk, base = q.r ? add(SH, [q.r * Math.cos(q.th), q.r * Math.sin(q.th), q.inner ? -.3 : 0]) : sunH(tk), dir = nrm(sub(base, SH)), op = Math.min(1.1, EO(clamp(d / .25)) * 1.1) - .1 * ss(.25, .5, d), Lw = q.L * op;
+      let b = base, e = add(base, mul(dir, Lw)), a = 1, spin = 0;
+      const tf = q.tf; // 出段：按开出的先后一片片落下
+      if (t > tf) { const u = t - tf, fall = [1.2 * Math.sin(u * 1.3 + k), -Math.min(base[1], 2.4 * u * u + .8 * u), .6 * Math.cos(u * .9 + k)]; spin = u * (1.6 + hash(k) * 2); b = add(base, fall); const dd = rotY(rotX(dir, spin), spin * .5); e = add(b, mul(dd, Lw)); a = 1 - ss(2.2, 3.2, u); }
+      const sb = proj(b), se = proj(e); if (!sb || !se || a < .02) continue;
+      const len = Math.hypot(se[0] - sb[0], se[1] - sb[1]); if (len < 1.5) continue;
+      ctx.save(); ctx.translate(sb[0], sb[1]); ctx.rotate(Math.atan2(se[1] - sb[1], se[0] - sb[0]));
+      if (!(img0 && drawA('sunpetal' + (k % 4), nk, -len * .06, -len * .26, len * 1.06, len * .52, a * (.85 + .15 * Math.exp(-d / .3)))))
+        { ctx.fillStyle = rgba(sunC, .85 * a); ctx.beginPath(); ctx.ellipse(len / 2, 0, len / 2, len * .16, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+  }
   // 日晕针脚：太阳外圈一圈缓缓转动的虚线
   {
     const a = so.o * (ss(3, 6, t) * (1 - ss(33.5, 35.5, t)) + ss(249, 252, t) * (1 - ss(272, 274, t)));
@@ -1489,7 +1598,9 @@ function render(t) {
         const c0 = proj(ROSE); if (!c0 || pts.some(p => !p)) return;
         const fl = Math.exp(-(t - tb) / .5);
         ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); pts.forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath();
-        ctx.fillStyle = rgba(mixC(PAL[j % 8], LIGHT, .45 * fl), (.38 + .35 * fl) * ca); ctx.fill();
+        const RW = AIMG('rosewindow');
+        if (RW) { const R = FF * 2.4 / c0[2] / .9; ctx.save(); ctx.clip(); ctx.globalAlpha = (.62 + .3 * fl) * ca; ctx.drawImage(RW, c0[0] - R, c0[1] - R, 2 * R, 2 * R); ctx.globalAlpha = 1; ctx.fillStyle = rgba(LIGHT, .35 * fl * ca); ctx.fill(); ctx.restore(); }
+        else { ctx.fillStyle = rgba(mixC(PAL[j % 8], LIGHT, .45 * fl), (.38 + .35 * fl) * ca); ctx.fill(); }
       });
     }
   }
@@ -1608,7 +1719,7 @@ const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(na
 const STREAM = true;
 async function load() {
   // 所有设备都直接流式播放：不用先整首下载、解码，点开就能放
-  if (STREAM) { useElement(); go.disabled = false; go.textContent = '播 放'; return; }
+  if (STREAM) { useElement(); go.textContent = '载入中'; await assetsReady; go.disabled = false; go.textContent = '播 放'; return; }
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   } catch (e) { actx = new (window.AudioContext || window.webkitAudioContext)(); }
