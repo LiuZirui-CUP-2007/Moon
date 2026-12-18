@@ -1524,8 +1524,10 @@ let toastT = 0; function say(s) { toast.textContent = s; toast.classList.add('on
 
 // iPhone / iPad：整首解码要一百多 MB 内存，Safari 容易解码后卡死或崩溃；直接用 <audio> 流式播放，也不受静音键影响
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const STREAM = true;
 async function load() {
-  if (IOS) { useElement(); go.disabled = false; go.textContent = '播 放'; return; }
+  // 所有设备都直接流式播放：不用先整首下载、解码，点开就能放
+  if (STREAM) { useElement(); go.disabled = false; go.textContent = '播 放'; return; }
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
   } catch (e) { actx = new (window.AudioContext || window.webkitAudioContext)(); }
