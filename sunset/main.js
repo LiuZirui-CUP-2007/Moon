@@ -781,7 +781,8 @@ const G_I = mkG(), G_S = mkG();
 const ATT = [[0, 35.042], [248.36, 1e9]];
 const attEnd = tau => { for (const [a, b] of ATT) if (tau >= a && tau < b) return b; return 0; };
 // 绸带：全片从第一段主歌开始慢慢展开；笔尖后面先是一小段素线，再渐渐变宽
-const ribbonOn = tau => ss(7, 16, tau) * (1 - .55 * ss(271, 275, tau));
+// 绸带只在画教堂拱门时出现，其余时间是原来的线
+const ribbonOn = tau => ss(58.0, 59.8, tau) * (1 - ss(78.6, 80.05, tau));
 function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
   const i1 = Math.floor(t * RATE), i0 = Math.max(Math.ceil(startTau * RATE), Math.floor((t - tl) * RATE), 0);
   let n = 0;
@@ -1153,6 +1154,28 @@ function render(t) {
   {
     const a = ss(58.6, 61, t) * (1 - ss(79.5, 81, t)) * Math.min(1, amp('合唱', t) * 2 + .25);
     if (a > .01) for (let i = 0; i < 26; i++) { const u = i / 25, end = [NX - 3 + 6 * u, 0, ZR - 6 - 22 * hash(i + 40)]; const s0 = proj(add(ROSE, [(u - .5) * 2, 0, 0])), s1 = proj(end); if (!s0 || !s1) continue; const sh = .5 + .5 * Math.sin(t * 1.7 + i * 2.1); const g = ctx.createLinearGradient(s0[0], s0[1], s1[0], s1[1]); g.addColorStop(0, rgba(sunC, .16 * a * sh)); g.addColorStop(1, rgba(sunC, 0)); ctx.strokeStyle = g; ctx.lineWidth = 1 + 3 * sh; ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke(); }
+  }
+  // 黄昏海面上：两条线发出荧光（叠加混合的宽柔光 + 笔尖光点 + 余生段沿线飘起的光粒）
+  if (film > .02) {
+    const GS = [255, 132, 96], GI = [150, 200, 255];
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = .5 * film; ctx.shadowBlur = 16 * scale * dpr;
+    ctx.shadowColor = rgba(GS, 1); drawCore(G_S, GS, .11, 5);
+    ctx.shadowColor = rgba(GI, 1); drawCore(G_I, GI, .1, 4.5);
+    ctx.shadowBlur = 0; ctx.globalAlpha = .55 * film; drawCore(G_S, mixC(GS, LIGHT, .5), .04, 2.2); drawCore(G_I, mixC(GI, LIGHT, .5), .035, 2);
+    ctx.globalAlpha = film;
+    for (const [A, c] of [[HS, GS], [HI, GI]]) {
+      let h = at3(A, tt); if (xf) { const k1 = wedW(tt); h = lv(h, xf(h), k1); }
+      const q = proj(h); if (q) { const r = clamp(.9 * FF / q[2], 10, 46), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], r); g.addColorStop(0, rgba(mixC(c, LIGHT, .7), .9)); g.addColorStop(.25, rgba(c, .45)); g.addColorStop(1, rgba(c, 0)); ctx.fillStyle = g; ctx.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); }
+    }
+    const fa = film * ss(203, 206, t);
+    if (fa > .01) for (const [A, c, sd] of [[HS, GS, 1], [HI, GI, 2]]) for (let k = 0; k < 70; k++) {
+      const tau = Math.floor(tt * 12) / 12 - k / 12, age = tt - tau, h = hash(Math.round(tau * 12) * 7.3 + sd); if (h < .35) continue;
+      const p0 = at3(A, tau), q = proj([p0[0] + .5 * Math.sin(age * 1.3 + h * 20), p0[1] + age * (.12 + .2 * h), p0[2] + .5 * Math.cos(age * 1.1 + h * 30)]); if (!q) continue;
+      const a = fa * (1 - age / 6) * ss(0, .3, age) * (.5 + .5 * Math.sin(t * 6 + h * 40)); if (a < .02) continue;
+      const r = clamp(.06 * FF / q[2], 1, 3.2); ctx.fillStyle = rgba(mixC(c, LIGHT, .5), a); ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
   }
   // 主笔迹：先画两条芯线（只在笔尖附近可见），再把两条绸带按远近一起画
   ctx.save(); ctx.shadowColor = rgba(sunC, .5 + .4 * nk); ctx.shadowBlur = (6 + 10 * nk) * scale * dpr;
