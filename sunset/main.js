@@ -1622,10 +1622,24 @@ function render(t) {
       if (!pts[0]) continue;
       const hw = clamp(.08 * FF / pts[0][2], 3, 8), K = scale * dpr;
       const seg = (j, col, a, w) => { const p0 = pts[j], p1 = pts[j + 1]; if (!p0 || !p1 || bk[j] === !!front || a < .01) return; ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); };
-      // 不要光晕团，也不要白芯（纸上白芯会让两边看着像描了一圈）：同一个颜色，中间最浓、往外一层层淡出
-      const mid = mixC(glow, core, .25);
-      for (const [wk, ak] of [[1.5, .14], [1.0, .26], [.6, .5], [.32, .95]]) for (let j = 0; j < NT; j++) { const u = j / NT; seg(j, mid, ak * MET * (1 - u) ** 1.3, Math.max(.4, hw * wk * (1 - u))); }
+      // 光晕沿着流星拉长：尾巴按粗细分成几段，每段一笔画完再模糊，头部不会叠成一团；中间最浓，所以不像描边
+      const mid = mixC(glow, core, .2), runs = (bins, f) => {
+        for (let b = 0; b < bins; b++) {
+          const j0 = Math.floor(NT * b / bins), j1 = Math.floor(NT * (b + 1) / bins), u = (b + .5) / bins;
+          ctx.beginPath(); let st = 0;
+          for (let j = j0; j <= Math.min(NT, j1); j++) { const q = pts[j]; if (!q || bk[Math.min(j, NT - 1)] === !!front) { st = 0; continue; } if (!st) { ctx.moveTo(q[0], q[1]); st = 1; } else ctx.lineTo(q[0], q[1]); }
+          f(u); ctx.stroke();
+        }
+      };
+      ctx.lineJoin = 'round';
+      const sat = A === HI ? [80, 132, 255] : [255, 96, 70];
+      ctx.shadowColor = rgba(sat, .9); ctx.shadowBlur = hw * 3.4 * K;
+      for (let pass = 0; pass < 2; pass++) runs(8, u => { ctx.strokeStyle = rgba(mixC(sat, glow, .5), .7 * MET * (1 - u) ** 1.2); ctx.lineWidth = Math.max(.5, hw * .75 * (1 - u)); });
+      ctx.shadowColor = rgba(glow, 1); ctx.shadowBlur = hw * 1.1 * K;
+      runs(8, u => { ctx.strokeStyle = rgba(mid, .95 * MET * (1 - u) ** 1.2); ctx.lineWidth = Math.max(.4, hw * .38 * (1 - u)); });
+      ctx.shadowBlur = 0;
       // 碎光：一粒粒自己发光，同样只用模糊出晕
+      ctx.shadowColor = rgba(glow, .8); ctx.shadowBlur = hw * 1.2 * K;
       for (let j = 0; j < 30; j++) {
         const tk = Math.floor(tt * 30) / 30 - j / 30, h = hash(Math.round(tk * 30) * 3.7 + sd); if (h < .4) continue;
         const age = tt - tk, jj = Math.min(NT, Math.round(NT * Math.min(1, age / TL) ** (1 / 1.2))), q = pts[jj]; if (!q || bk[jj] === !!front) continue;
@@ -1633,7 +1647,7 @@ function render(t) {
         if (a > .03) { ctx.fillStyle = rgba(mixC(glow, core, .3), a); ctx.beginPath(); ctx.arc(q[0] + dx, q[1] + dy, Math.max(.5, hw * .17), 0, TAU); ctx.fill(); }
       }
       // 头：一小颗亮芯
-      if (bk[0] !== !!front) { const q = pts[0]; for (const [r, al] of [[.75, .15], [.5, .3], [.3, .9]]) { ctx.fillStyle = rgba(mixC(glow, core, .4), al * MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * r, 0, TAU); ctx.fill(); } }
+      if (bk[0] !== !!front) { const q = pts[0]; ctx.fillStyle = rgba(mixC(glow, core, .35), MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * .24, 0, TAU); ctx.fill(); }
       ctx.shadowBlur = 0;
     }
     ctx.restore();
