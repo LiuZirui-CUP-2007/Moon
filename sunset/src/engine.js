@@ -271,6 +271,7 @@ const BW = .42, ringA2 = u => add(ringA(u), [0, 0, BW]), ringB2 = u => add(ringB
 const RING_TAU = [[145.0, 150.05], [172.95, 178.35]], isRingTau = tau => (tau >= 145.0 && tau <= 150.05) || (tau >= 172.95 && tau <= 178.35);
 // 墨线戒顶的钻石：笔描第二圈经过环顶那一刻之后的第一拍长出来
 const Einv = y => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (E(m) < y) lo = m; else hi = m; } return lo; };
+const windU = tau => -PI / 2 + TAU * P(tau, 150.76, 172.29);
 function windB(t, u, v, r) { const er = [Math.cos(u), 0, Math.sin(u)]; return add(ringB(u), add(mul(er, r * Math.cos(v)), mul([0, 1, 0], r * Math.sin(v)))); }
 function windA(t, u, v, r) { const er = [Math.cos(u), Math.sin(u), 0]; return add(ringA(u), add(mul(er, r * Math.cos(v)), mul([0, 0, 1], r * Math.sin(v)))); }
 const meridian = (k, a, side) => { const ph = k * PI / 8 + (side ? PI : 0); return add(WC, [SPH * Math.sin(a) * Math.cos(ph), SPH * Math.cos(a), SPH * Math.sin(a) * Math.sin(ph)]); };
@@ -675,7 +676,8 @@ const VINE = [];
 {
   let k = 0;
   for (let tau = 151.3; tau < 172.1; tau += .95, k++) {
-    const p = at3(HS, tau), o = Math.floor(tau * RATE) * 3, n = [NSN[o], NSN[o + 1], NSN[o + 2]], out = sub(p, WC);
+    // 红花开在红圈（橙线画的那枚）上：开在墨色流星此刻掠过的位置
+    const p = add(ringB(windU(tau)), mul([Math.cos(windU(tau)), 0, Math.sin(windU(tau))], .06)), o = Math.floor(tau * RATE) * 3, n = [NSN[o], NSN[o + 1], NSN[o + 2]], out = sub(p, WC);
     const ax = nrm(dot(n, out) < 0 ? mul(n, -1) : n), tg = nrm(sub(at3(HS, tau + .02), at3(HS, tau - .02)));
     VINE.push({ t: tau, p, ax, u: nrm(cross(ax, tg)), v: tg, s: .34 + .14 * hash(k * 3.1) + .1 * (k % 3 === 0), ph: hash(k * 7.7) * TAU, kind: 0 });
   }
@@ -685,7 +687,8 @@ const VINE_I = [];
 {
   let k = 0;
   for (let tau = 151.77; tau < 172.1; tau += .95, k++) {
-    VINE_I.push({ t: tau, p: at3(HI, tau), s: .3 + .12 * hash(k * 5.9 + 2) + .08 * (k % 3 === 1), ph: hash(k * 3.3 + 9) * TAU, kind: 1 });
+    const u = -windU(tau); // 蓝花开在黑圈上：开在红色流星此刻掠过的位置
+    VINE_I.push({ t: tau, p: add(ringA(u), mul([Math.cos(u), Math.sin(u), 0], .06)), s: .3 + .12 * hash(k * 5.9 + 2) + .08 * (k % 3 === 1), ph: hash(k * 3.3 + 9) * TAU, kind: 1 });
   }
 }
 beatT.forEach((bt, i) => {
@@ -1296,6 +1299,54 @@ function render(t) {
   pushRibbon(G_I, ribbonPal(...[0, 1, 2].map(i => mixC(mixC(PAL_INK[i], PAL_INKN[i], nk), PAL_WHITE[i], NG))));
   flushRibbons();
   };
+  // 高潮绕圈：两颗流星绕着对方的圈转，不留线。转到圈后面的那一截先画、被圈压住；转到前面的再画在圈上
+  const drawMet = front => {
+    const MET = ss(150.05, 150.4, t) * (1 - ss(172.6, 173.1, t)); if (MET < .01) return;
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [A, core, glow, sd] of [[HI, [226, 238, 255], [70, 120, 235], 1], [HS, [255, 236, 214], [236, 84, 52], 2]]) {
+      const NT = 40, TL = .62, pts = [], bk = [];
+      for (let j = 0; j <= NT; j++) {
+        const tau = tt - TL * j / NT, ww = xf ? wedW(tau) : 0, X = v => ww > 0 ? lv(v, xf(v), ww) : v, u = windU(tau);
+        const q = proj(X(at3(A, tau))), rc = proj(X(A === HI ? ringB(u) : ringA(-u)));
+        pts.push(q); bk.push(q && rc ? q[2] > rc[2] : false);
+      }
+      if (!pts[0]) continue;
+      const hw = clamp(.08 * FF / pts[0][2], 2.4, 8);
+      // 外层柔光
+      for (let j = 0; j < NT; j++) {
+        const a = pts[j], b = pts[j + 1]; if (!a || !b || bk[j] === !!front) continue; const u = j / NT;
+        ctx.strokeStyle = rgba(glow, .2 * MET * (1 - u) ** 1.4); ctx.lineWidth = hw * 4.5 * (1 - .7 * u);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      ctx.shadowColor = rgba(glow, .9); ctx.shadowBlur = 12 * scale * dpr;
+      for (let j = 0; j < NT; j++) {
+        const a = pts[j], b = pts[j + 1]; if (!a || !b || bk[j] === !!front) continue; const u = j / NT, f = (1 - u) ** 1.8;
+        ctx.strokeStyle = rgba(mixC(core, glow, .35 + .6 * u), MET * f); ctx.lineWidth = Math.max(.5, hw * 1.7 * (1 - u) ** 1.1 * Math.min(1, .45 + 6 * u)); // 头部收尖，不做成圆点
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      // 细亮的芯
+      for (let j = 0; j < NT * .6; j++) {
+        const a = pts[j], b = pts[j + 1]; if (!a || !b || bk[j] === !!front) continue; const u = j / (NT * .6);
+        ctx.strokeStyle = rgba(mixC(core, [255, 255, 255], .5), .9 * MET * (1 - u) ** 2); ctx.lineWidth = Math.max(.4, hw * .45 * (1 - u));
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      // 尾巴上掉下的碎光
+      for (let j = 0; j < 20; j++) {
+        const tk = Math.floor(tt * 30) / 30 - j / 30, h = hash(Math.round(tk * 30) * 3.7 + sd); if (h < .4) continue;
+        const age = tt - tk, jj = Math.min(NT, Math.round(age / .67 * NT)), q = pts[jj]; if (!q || bk[jj] === !!front) continue;
+        const dx = (hash(h * 17) - .5) * 30 * age, dy = (hash(h * 29) - .2) * 26 * age, a = MET * (1 - age / .67) * (.4 + .6 * h);
+        if (a > .02) { ctx.fillStyle = rgba(mixC(core, glow, .5), a); ctx.beginPath(); ctx.arc(q[0] + dx, q[1] + dy, Math.max(.6, hw * .28), 0, TAU); ctx.fill(); }
+      }
+      // 头部只是一团柔光，不做成亮点
+      if (bk[0] !== !!front) {
+        const q = pts[0], g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], hw * 3.2);
+        g.addColorStop(0, rgba(mixC(core, glow, .3), .7 * MET)); g.addColorStop(.4, rgba(glow, .25 * MET)); g.addColorStop(1, rgba(glow, 0));
+        ctx.fillStyle = g; ctx.fillRect(q[0] - hw * 3.2, q[1] - hw * 3.2, hw * 6.4, hw * 6.4);
+      }
+    }
+    ctx.restore();
+  };
   // 浑天仪罩住戒指：后半球的线 → 戒指（戒带、钻石、落进来的花瓣）→ 前半球的线
   const LZ = (t > 176 && t < 213) ? proj(xf ? xf(WC) : WC) : null;
   if (LZ) {
@@ -1304,7 +1355,7 @@ function render(t) {
     drawDiamond(t, xf, nk, film);
     if (t > BURST0 - .1) drawPetals(t, xf, nk);
     LAYER = { z: LZ[2], m: 'front' }; linesPass(true); LAYER = null;
-  } else { linesPass(true); if (t > 173 && t < 179) drawDiamond(t, xf, nk, film); }
+  } else { drawMet(0); linesPass(true); if (t > 173 && t < 179) drawDiamond(t, xf, nk, film); }
   // 浑天仪化成的那颗星：缩成一点之后留在天上，一直亮到最后
   if (t > 209.6 && GLX) {
     const c = xf ? proj(xf(WC)) : projDir(STAR_D), born = ss(210, 211.6, t);
@@ -1493,35 +1544,8 @@ function render(t) {
     });
   }
   drawLyricFX(t, st, nk, film, inkC, sunC, goldC, silvC, xf);
-  // 高潮绕圈：两颗荧光点带着流星尾互相追逐，不留线
+  drawMet(1);
   const MET = ss(150.05, 150.4, t) * (1 - ss(172.6, 173.1, t));
-  if (MET > .01) {
-    ctx.save(); ctx.lineCap = 'round';
-    for (const [A, core, glow, sd] of [[HI, [236, 244, 255], [96, 150, 255], 1], [HS, [255, 244, 228], [255, 104, 70], 2]]) {
-      const NT = 36, pts = [];
-      for (let j = 0; j <= NT; j++) { const tau = tt - .85 * j / NT; let h = at3(A, tau); if (xf) h = lv(h, xf(h), wedW(tau)); const q = proj(h); pts.push(q); }
-      if (!pts[0]) continue;
-      const hw = clamp(.065 * FF / pts[0][2], 2, 7);
-      ctx.shadowColor = rgba(glow, .9); ctx.shadowBlur = 14 * scale * dpr;
-      for (let j = 0; j < NT; j++) {
-        const a = pts[j], b = pts[j + 1]; if (!a || !b) continue; const u = j / NT, f = (1 - u) ** 1.6;
-        ctx.strokeStyle = rgba(mixC(core, glow, .35 + .5 * u), .85 * MET * f); ctx.lineWidth = Math.max(.6, hw * 2 * (1 - u) ** 1.2);
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-      }
-      ctx.shadowBlur = 0;
-      // 尾巴上掉下的碎光
-      for (let j = 0; j < 14; j++) {
-        const tk = Math.floor(tt * 30) / 30 - j / 30, h = hash(Math.round(tk * 30) * 3.7 + sd); if (h < .45) continue;
-        const age = tt - tk, q = pts[Math.min(NT, Math.round(age / .85 * NT))]; if (!q) continue;
-        const dx = (hash(h * 17) - .5) * 26 * age, dy = (hash(h * 29) - .3) * 22 * age, a = MET * (1 - age / .5) * (.5 + .5 * h);
-        if (a > .02) { ctx.fillStyle = rgba(mixC(core, glow, .4), a); ctx.beginPath(); ctx.arc(q[0] + dx, q[1] + dy, Math.max(.7, hw * .35), 0, TAU); ctx.fill(); }
-      }
-      const q = pts[0], g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], hw * 6);
-      g.addColorStop(0, rgba(core, MET)); g.addColorStop(.18, rgba(mixC(core, glow, .3), .85 * MET)); g.addColorStop(.5, rgba(glow, .22 * MET)); g.addColorStop(1, rgba(glow, 0));
-      ctx.fillStyle = g; ctx.fillRect(q[0] - hw * 6, q[1] - hw * 6, hw * 12, hw * 12);
-    }
-    ctx.restore();
-  }
   // 笔尖：像穿线的针
   for (const [A, colr, st0t] of [[HI, inkC, 0], [HS, sunC, 3.0]]) {
     if (t < st0t + .2 || t > 276.5) continue;
