@@ -441,19 +441,20 @@ function sR(t) {
 const RT = pairR(248.36), X0 = RT.ink[0], Z0 = RT.ink[2];
 const sunObjT = t => ({ c: [X0 + 2.6 * clamp(t - 248.36, 0, 22.72) + 6, lerp(9, 3.6, E(P(t, 248.36, 271.08))) - 3.6 * E(P(t, 271.08, 276.2)), Z0 + 72], r: 7, d: .5 + .25 * ss(266, 272, t), o: .95 });
 function inkT(t) { const u = t - 248.36; return [X0 + 2.6 * u, .05 + .75 * ecgMel(t), Z0 + 3 * Math.sin(.35 * u)]; }
-function sunT(t) { const so = sunObjT(t), u = t - 248.36; return sunOnCircle(so, PI / 2 - TAU * u / 11.36, 1 - .08 * P(u, 0, 22) + .05 * ecgMel(t)); }
+// 白头偕老：回望段橙线不再绕日，贴着海面走在墨线身旁，两条线踩着同一段旋律并肩平行
+function sunT(t) { const i = inkT(t); return [i[0], i[1], i[2] + 1.5]; }
 function sT(t) {
   const ink = t < 248.36 ? lv(pairR(t).ink, inkT(248.36), E(P(t, 244.36, 248.36))) : inkT(t);
   const sun = t < 248.36 ? lv(pairR(t).sun, sunT(248.36), E(P(t, 244.36, 248.36))) : sunT(t);
   const yw = .5 * Math.sin(.2 * (t - 248.36) + 1);
   return st0({ ink, sun, cam: { p: add(ink, [-1.5 - 9.5 * Math.sin(yw), 1.5, -9.5 * Math.cos(yw)]), q: add(ink, [3, .9, 10]) }, so: sunObjT(t), warm: lerp(.5, .8, P(t, 248, 271)), tl: 40 });
 }
-// U 终章：橙线从太阳一路落到海面，与墨线相遇、打一个结；镜头缓缓退远
+// U 终章：两条线在海面相遇、打一个结；镜头缓缓退远
 const KP = add(inkT(271.08), [1.6, .25, 4.2]);
 function sU(t) {
   const so = sunObjT(t), k = E(P(t, 271.08, 273.4));
   let ink = lv(inkT(271.08 + (t - 271.08) * .5), KP, k);
-  let sun = bez(sunT(271.08), [lerp(so.c[0], KP[0], .5), so.c[1] + 2, lerp(so.c[2], KP[2], .55)], KP, k);
+  let sun = lv(sunT(271.08 + (t - 271.08) * .5), KP, k); // 橙线从墨线身旁直接汇过去打结，不再从太阳上落下
   if (t > 273.4) {
     const s = t - 273.4, w = TAU / 1.25 * s * (1 - .35 * P(s, 0, 2.4)), r = .5 * (1 - ss(1.6, 2.6, s) * .4);
     ink = add(KP, [r * Math.cos(w + PI), .25 * Math.sin(w), r * Math.sin(w + PI)]);
@@ -532,17 +533,12 @@ const RIP = []; // 水面涟漪 {t,c,R,dur,o,n,col}
 // 太阳花的花瓣：升调副歌里的低音鼓与重音鼓点（去掉过密的）
 const SUNP = [];
 { const raw = bdT.concat(accDrum.map(r => r[0])).filter(x => x > 84.336 && x < 105.86).sort((a, b) => a - b); for (const x of raw) if (!SUNP.length || x - SUNP[SUNP.length - 1] > .2) SUNP.push(x); }
-// 太阳花瓣：鼓点瓣长在笔尖；最后两拍沿圈补满缺口，再在日轮边开一圈内层瓣，整朵插满
+// 太阳花：笔尖一路排出很密的小叶子，把整圈铺满；每个鼓点在笔尖长出一片大叶子
 const SUNF = [];
 if (SUNP.length) {
-  const thOf = t => PI / 2 + .56 * (t - 84.336), N = SUNP.length;
-  SUNP.forEach((tk, k) => SUNF.push({ t: tk, th: thOf(tk), r: 0, L: 3.1 * (.85 + .3 * hash(k * 3.7)), tf: 105.86 + .045 * k, id: k }));
-  const tA = SUNP[N - 2] || 104.89, tB = SUNP[N - 1] || 105.47, fall0 = 105.86 + .045 * N;
-  const angs = SUNF.map(q => ((q.th % TAU) + TAU) % TAU).sort((a, b) => a - b), step = TAU / 30, fills = [];
-  angs.forEach((a, i) => { const b = i + 1 < angs.length ? angs[i + 1] : angs[0] + TAU, n = Math.floor((b - a) / step); for (let m = 1; m <= n; m++) fills.push(a + (b - a) * m / (n + 1)); });
-  fills.forEach((th, j) => SUNF.push({ t: tA + .5 * (((th - PI / 2) % TAU + TAU) % TAU) / TAU * (tB - tA) / .5, th, r: 11.3, L: 2.8 * (.85 + .3 * hash(j * 5.1 + 2)), tf: fall0 + .03 * j, id: N + j }));
-  for (let j = 0; j < 26; j++) { const th = PI / 2 + (j + .5) / 26 * TAU; SUNF.push({ t: tB + .18 * j / 26, th, r: 7.7, L: 2.5 * (.85 + .3 * hash(j * 7.3 + 5)), tf: fall0 + .03 * (fills.length + j), id: N + 40 + j, inner: 1 }); }
-  SUNF.sort((a, b) => a.t - b.t);
+  const T0 = 84.6, T1 = 105.84, n = Math.round((T1 - T0) / .055);
+  for (let j = 0; j <= n; j++) { const tj = T0 + j * .055; SUNF.push({ t: tj, base: sunH(tj), tilt: (j % 2 ? .28 : -.28) + .12 * (hash(j * 1.7) - .5), L: 1.25 * (.75 + .5 * hash(j * 2.9)), w: .4, tf: 105.86 + 2.2 * j / n + .15 * hash(j * 4.3), id: j, small: 1 }); }
+  SUNP.forEach((tk, k) => SUNF.push({ t: tk, base: sunH(tk), tilt: .1 * (hash(k * 5.3) - .5), L: 3.1 * (.85 + .3 * hash(k * 3.7)), w: .52, tf: 105.86 + .06 * k, id: 1000 + k }));
 }
 const RINGS = []; // 空中光环 {t,c,e1,e2,R0,R,dur,o,col}
 const inkAt = t => at3(HI, t);
@@ -1015,11 +1011,14 @@ const MAXG = 9000;
 function mkG() { return { n: 0, tau: new Float32Array(MAXG), P: new Float32Array(MAXG * 3), N: new Float32Array(MAXG * 3), C: new Float32Array(MAXG * 3), L: new Float32Array(MAXG * 3), R: new Float32Array(MAXG * 3), ok: new Uint8Array(MAXG), rk: new Uint8Array(MAXG), w: new Float32Array(MAXG), fa: new Float32Array(MAXG), am: new Float32Array(MAXG) }; }
 const G_I = mkG(), G_S = mkG();
 // 橙线描在太阳上的部分随太阳一起移动（太阳在无穷远处，跟随镜头）
-const ATT = [[0, 35.042], [248.36, 1e9]];
+const ATT = [[0, 35.042]];
 const attEnd = tau => { for (const [a, b] of ATT) if (tau >= a && tau < b) return b; return 0; };
 // 绸带：全片从第一段主歌开始慢慢展开；笔尖后面先是一小段素线，再渐渐变宽
 // 绸带只在画教堂拱门时出现，其余时间是原来的线
 const ribbonOn = tau => ss(58.0, 59.8, tau) * (1 - ss(78.6, 80.05, tau));
+// 远处的点在屏幕上是否落到地平线以下：1 = 在上面，0 = 已沉下去（4px 羽化）
+function horizonY(w) { const dx = w[0] - CAM.p[0], dz = w[2] - CAM.p[2], d = Math.hypot(dx, dz) || 1; const h = proj([CAM.p[0] + dx / d * 1e4, CAM.p[1], CAM.p[2] + dz / d * 1e4]); return h ? h[1] : null; }
+function horizonK(w) { if (Math.hypot(w[0] - CAM.p[0], w[2] - CAM.p[2]) < 30) return 1; const s = proj(w), hy = horizonY(w); return s && hy !== null ? clamp((hy - s[1]) / 4) : 1; }
 function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
   const i1 = Math.floor(t * RATE), i0 = Math.max(Math.ceil(startTau * RATE), Math.floor((t - tl) * RATE), 0);
   let n = 0;
@@ -1041,6 +1040,8 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     }
     if (tau > 201.2 && tau < 203.2 && t > 205) am *= 1 - ss(205.5, 212.5, t);
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
+    // 开头绕日：远处太阳按地平线（视线高度）裁切，橙线圈沉到地平线以下的那一截同样看不见
+    if (A === HS && tau < 35.1 && CAM) { const k = horizonK(w); if (k < 1) am *= k; }
     G.tau[n] = tau; G.P.set(w, n * 3); G.N.set(nv, n * 3);
     const rk0 = roseK(t, tau); if (rk0 > 0 && rk0 < 1) am *= 1 - .9 * ss(0, .12, rk0) * (1 - ss(.7, .98, rk0));
     G.w[n] = RW * ribbonOn(tau) * ss(.12, 1.5, t - tau) * (1 - .35 * rk0); G.am[n] = am;
@@ -1532,16 +1533,16 @@ function render(t) {
   // 太阳花：升调副歌里每个鼓点，橙线笔尖处开出一片花瓣，尖朝外；出段时一片片飘落进海里
   if (t > 84.3 && t < 116 && SUNF.length) {
     const img0 = hasA('sunpetal0');
-    for (const q of SUNF) {
-      const tk = q.t; if (t < tk) break;
-      const k = q.id, d = t - tk, base = q.r ? add(SH, [q.r * Math.cos(q.th), q.r * Math.sin(q.th), q.inner ? -.3 : 0]) : sunH(tk), dir = nrm(sub(base, SH)), op = Math.min(1.1, EO(clamp(d / .25)) * 1.1) - .1 * ss(.25, .5, d), Lw = q.L * op;
-      let b = base, e = add(base, mul(dir, Lw)), a = 1, spin = 0;
-      const tf = q.tf; // 出段：按开出的先后一片片落下
-      if (t > tf) { const u = t - tf, fall = [1.2 * Math.sin(u * 1.3 + k), -Math.min(base[1], 2.4 * u * u + .8 * u), .6 * Math.cos(u * .9 + k)]; spin = u * (1.6 + hash(k) * 2); b = add(base, fall); const dd = rotY(rotX(dir, spin), spin * .5); e = add(b, mul(dd, Lw)); a = 1 - ss(2.2, 3.2, u); }
+    for (const big of [0, 1]) for (const q of SUNF) {
+      if (!q.small !== !!big) continue; const tk = q.t; if (t < tk) continue;
+      const k = q.id, d = t - tk, base = q.base, rad = Math.atan2(base[1] - SH[1], base[0] - SH[0]) + q.tilt, dir = [Math.cos(rad), Math.sin(rad), 0];
+      const op = big ? Math.min(1.1, EO(clamp(d / .25)) * 1.1) - .1 * ss(.25, .5, d) : EO(clamp(d / .35)), Lw = q.L * op;
+      let b = base, e = add(base, mul(dir, Lw)), a = 1;
+      if (t > q.tf) { const u = t - q.tf, fall = [1.2 * Math.sin(u * 1.3 + k), -Math.min(base[1], 2.4 * u * u + .8 * u), .6 * Math.cos(u * .9 + k)], spin = u * (1.6 + hash(k) * 2); b = add(base, fall); const dd = rotY(rotX(dir, spin), spin * .5); e = add(b, mul(dd, Lw)); a = 1 - ss(2.2, 3.2, u); }
       const sb = proj(b), se = proj(e); if (!sb || !se || a < .02) continue;
-      const len = Math.hypot(se[0] - sb[0], se[1] - sb[1]); if (len < 1.5) continue;
+      const len = Math.hypot(se[0] - sb[0], se[1] - sb[1]); if (len < 1.2) continue;
       ctx.save(); ctx.translate(sb[0], sb[1]); ctx.rotate(Math.atan2(se[1] - sb[1], se[0] - sb[0]));
-      if (!(img0 && drawA('sunpetal' + (k % 4), nk, -len * .06, -len * .26, len * 1.06, len * .52, a * (.85 + .15 * Math.exp(-d / .3)))))
+      if (!(img0 && drawA('sunpetal' + (k % 4), nk, -len * .06, -len * q.w / 2, len * 1.06, len * q.w, a * (big ? .85 + .15 * Math.exp(-d / .3) : .9))))
         { ctx.fillStyle = rgba(sunC, .85 * a); ctx.beginPath(); ctx.ellipse(len / 2, 0, len / 2, len * .16, 0, 0, TAU); ctx.fill(); }
       ctx.restore();
     }
@@ -1552,7 +1553,7 @@ function render(t) {
     const sc2 = proj(so.c);
     if (a > .02 && sc2) {
       const R = FF * so.r / sc2[2];
-      ctx.save(); ctx.setLineDash([R * .07, R * .09]); ctx.lineDashOffset = -t * R * .12; ctx.strokeStyle = rgba(sunC, .55 * a); ctx.lineWidth = 1.1;
+      ctx.save(); { const hy = horizonY(so.c); if (hy !== null) { ctx.beginPath(); ctx.rect(-W, -H, 3 * W, H + hy); ctx.clip(); } } ctx.setLineDash([R * .07, R * .09]); ctx.lineDashOffset = -t * R * .12; ctx.strokeStyle = rgba(sunC, .55 * a); ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.arc(sc2[0], sc2[1], R * 1.13, 0, TAU); ctx.stroke();
       ctx.setLineDash([R * .02, R * .16]); ctx.lineDashOffset = t * R * .07; ctx.strokeStyle = rgba(inkC, .35 * a);
       ctx.beginPath(); ctx.arc(sc2[0], sc2[1], R * 1.24, 0, TAU); ctx.stroke(); ctx.restore();
