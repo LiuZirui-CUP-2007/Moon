@@ -11,7 +11,10 @@ const assetsReady = new Promise(res => {
   for (const [n, v] of files) {
     const im = new Image(); (ASSET[n] = ASSET[n] || {})[v] = null;
     im.onload = () => { (im.decode ? im.decode() : Promise.resolve()).catch(() => { }).then(() => { ASSET[n][v] = im; done(); }); };
-    im.onerror = done; im.src = 'assets/' + n + '_' + v + '.webp';
+    let tries = 0; const src = 'assets/' + n + '_' + v + '.webp';
+    // 网络抖一下没加载上就再试两次，不让画面退回纯色块
+    im.onerror = () => { if (tries++ < 2) setTimeout(() => { im.src = src + '?r=' + tries; }, 1500 * tries); else done(); };
+    im.src = src;
   }
   setTimeout(res, 9000);
 });

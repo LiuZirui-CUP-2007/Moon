@@ -790,7 +790,10 @@ const assetsReady = new Promise(res => {
   for (const [n, v] of files) {
     const im = new Image(); (ASSET[n] = ASSET[n] || {})[v] = null;
     im.onload = () => { (im.decode ? im.decode() : Promise.resolve()).catch(() => { }).then(() => { ASSET[n][v] = im; done(); }); };
-    im.onerror = done; im.src = 'assets/' + n + '_' + v + '.webp';
+    let tries = 0; const src = 'assets/' + n + '_' + v + '.webp';
+    // 网络抖一下没加载上就再试两次，不让画面退回纯色块
+    im.onerror = () => { if (tries++ < 2) setTimeout(() => { im.src = src + '?r=' + tries; }, 1500 * tries); else done(); };
+    im.src = src;
   }
   setTimeout(res, 9000);
 });
@@ -1872,9 +1875,10 @@ function render(t) {
     let h = at3(A, tt), h0 = at3(A, tt - .06); if (xf) { const k1 = wedW(tt); h = lv(h, xf(h), k1); h0 = lv(h0, xf(h0), k1); }
     const dir = sub(h, h0), dl = len(dir); if (dl < 1e-4) continue;
     const tip = add(h, mul(dir, .5 / dl)), a = proj(h), b = proj(tip); if (!a || !b) continue;
+    const hk = A === HS && tt < 35.1 ? horizonK(h) : 1; if (hk < .02) continue; ctx.globalAlpha = hk; // 开头绕日：笔尖沉到海平线以下也看不见
     const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); g.addColorStop(0, rgba([150, 150, 156], .9)); g.addColorStop(1, rgba([200, 200, 206], .1));
     ctx.strokeStyle = g; ctx.lineWidth = Math.max(.8, Math.min(3, .028 * FF / a[2])); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-    ctx.fillStyle = rgba(colr, .95); ctx.beginPath(); ctx.arc(a[0], a[1], Math.max(1.2, Math.min(4, .03 * FF / a[2])), 0, TAU); ctx.fill();
+    ctx.fillStyle = rgba(colr, .95); ctx.beginPath(); ctx.arc(a[0], a[1], Math.max(1.2, Math.min(4, .03 * FF / a[2])), 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
   ctx.restore();
   let fl = 0; for (const [ft, fa] of FLASH) { const d = t - ft; if (d >= 0 && d < 3) fl += fa * Math.exp(-d / .4); }
