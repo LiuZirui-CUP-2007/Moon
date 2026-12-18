@@ -2291,7 +2291,8 @@ function setLyrics(txt) { LYR = parseLyrics(txt); lastT = -1; return LYR.length;
 function vtext(c, str, x, y, size, colr, a, font, gap = 1.22, bold = 0) {
   if (bold) { c.lineWidth = bold; c.lineJoin = 'round'; c.strokeStyle = rgba(colr, a); }
   const wm = font.match(/^(\d{3}) (.*)$/); c.font = wm ? `${wm[1]} ${size}px ${wm[2]}` : `${size}px ${font}`; c.fillStyle = rgba(colr, a); c.textAlign = 'center'; c.textBaseline = 'middle';
-  [...str].forEach((ch, i) => { if ('，,、。 '.includes(ch)) { if (ch !== ' ') c.fillText('，', x + size * .3, y + i * size * gap - size * .25); } else { if (bold) c.strokeText(ch, x, y + i * size * gap); c.fillText(ch, x, y + i * size * gap); } });
+  let yy = y; // 加粗的竖排：标点只占半格
+  [...str].forEach(ch => { if ('，,、。 '.includes(ch)) { if (ch !== ' ') c.fillText('，', x + size * .3, yy - size * .25 + (bold ? size * .12 : 0)); yy += size * gap * (bold ? .5 : 1); } else { if (bold) c.strokeText(ch, x, yy); c.fillText(ch, x, yy); yy += size * gap; } });
 }
 function seal(c, x, y, s, a, text = '圆满') {
   c.save(); c.globalAlpha = a; c.fillStyle = '#b8352a'; c.translate(x, y); c.rotate(-.03);
@@ -2331,18 +2332,18 @@ function drawLyrics(c, t, tc) {
   }
 }
 // 织浑天仪那一段：不放歌词，只写《上邪》，一拍出一列，加粗加大
-const SHANG = [179.35, 201.3], SHANG_C = ['山无陵', '江水为竭', '冬雷震震', '夏雨雪', '天地合', '乃敢与君绝'];
+const SHANG = [179.35, 201.3], SHANG_C = [['山无棱', 0, 0], ['江水为竭', 0, 3.5], ['冬雷震震', 0, 8], ['夏雨雪', 1, 0], ['天地合', 1, 3.5], ['乃敢与君绝', 1, 7]];
 function drawShang(c, t, tc) {
   if (t < SHANG[0] - .1 || t > SHANG[1] + .1) return;
-  const x0 = 1750, y0 = 150, sz = 48, gap = 76, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
-  c.save(); c.shadowColor = 'rgba(255,240,222,.7)'; c.shadowBlur = 9 * scale * dpr; tc = mixC(tc, [46, 28, 30], .62);
-  SHANG_C.forEach((line, j) => {
+  const x0 = 1750, y0 = 150, sz = 46, lh = 1.26, gap = 84, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
+  c.save(); c.shadowColor = 'rgba(255,244,228,.95)'; c.shadowBlur = 12 * scale * dpr; tc = mixC(tc, [46, 28, 30], .62);
+  SHANG_C.forEach(([str, col, k], j) => {
     const t0 = j ? deepT[j] - .15 : SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
-    vtext(c, line, x0 - j * gap, y0 + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, 1.26, 1.6);
+    vtext(c, str, x0 - col * gap, y0 + k * sz * lh + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, lh, 1.6);
   });
   const a = ss(deepT[6] - .15, deepT[6] + .9, t) * out;
   c.fillStyle = rgba(SUN, a * .9); c.beginPath(); c.arc(x0, y0 - 52, 4, 0, TAU); c.fill();
-  vtext(c, '《上邪》', x0 - SHANG_C.length * gap + 8, y0 + 5 * sz * 1.26 - 4 * 20 * 1.25 + 10, 20, tc, a * .85, SERIF, 1.25);
+  vtext(c, '《上邪》', x0 - 2 * gap + 14, y0 + 11.5 * sz * lh - 3 * 22 * 1.25, 22, tc, a, '700 ' + SERIF, 1.1);
   c.restore();
 }
 function drawTitle(c, a, nt = 0) {
