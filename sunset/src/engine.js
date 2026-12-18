@@ -280,7 +280,7 @@ function windA(t, u, v, r) { const er = [Math.cos(u), Math.sin(u), 0]; return ad
 const rotAx = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), d = dot(k, v), x = cross(k, v); return [v[0] * c + x[0] * s + k[0] * d * (1 - c), v[1] * c + x[1] * s + k[1] * d * (1 - c), v[2] * c + x[2] * s + k[2] * d * (1 - c)]; };
 const POLE = nrm([0, Math.cos(.62), Math.sin(.62)]), POLE_P = nrm(cross(POLE, [1, 0, 0]));
 // 两支笔分工：墨线（白）织外层不动的六合仪——子午、地平、外赤道，再穿一根极轴；红线织里面会转的三辰仪（赤经、黄道、白道）和四游环
-// 每个深钟只有一支笔画一整圈，另一支笔顺着自己刚画好的环滑到两环的交点，在那里等下一拍；同一支笔的相邻两道环一样大，所以交点就在环上
+// 每个深钟只有一支笔画一整圈；画完的笔悄悄飞到自己下一道环的起点，在那里等（飞的这段不留线）
 const ARM_R = { o: SPH, i: SPH * .86, f: SPH * .7 };
 const ARM = (() => {
   const UP = [0, 1, 0], X = [1, 0, 0], d = deepT;
@@ -288,10 +288,10 @@ const ARM = (() => {
   const isec = (A, n, hint) => { const v = nrm(cross(A.n, nrm(n))); return dot(v, hint) >= 0 ? v : mul(v, -1); };
   const r0 = mk(X, UP, ARM_R.o, 0, 1, 'i', 0);                                                    // 子午环：从北极起笔
   const r1 = mk(UP, isec(r0, UP, r0.e[0]), ARM_R.o, 0, 1, 'i', 2);                               // 地平环
-  const r2 = mk(POLE, isec(r1, POLE, r1.e[0]), ARM_R.o, 0, 1, 'i', 4);                           // 外赤道环
+  const r2 = mk(POLE, isec(r1, POLE, r1.e[0]), SPH * .985, 0, 1, 'i', 4);                           // 外赤道环
   const r3 = mk(POLE_P, POLE, ARM_R.i, .11, 0, 's', 1);                                           // 赤经环（含极轴）
   const nE = rotAx(POLE, X, .41), r4 = mk(nE, isec(r3, nE, r3.e[0]), ARM_R.i, .11, 0, 's', 3);    // 黄道环：和赤道斜 23.5°
-  const nW = rotAx(POLE, POLE_P, -.5), r5 = mk(nW, isec(r4, nW, r4.e[0]), ARM_R.i, .11, 0, 's', 5); // 白道环
+  const nW = rotAx(POLE, POLE_P, -.5), r5 = mk(nW, isec(r4, nW, r4.e[0]), SPH * .83, .11, 0, 's', 5); // 白道环
   const r6 = mk(X, POLE, ARM_R.f, -.24, 0, 's', 7);                                               // 四游环
   return [r0, r1, r2, r3, r4, r5, r6].map(r => { const t0 = d[r.b], dur = r.b < 7 ? Math.min(2.3, d[r.b + 1] - t0 - .35) : 201.15 - t0; return { ...r, t0, done: t0 + dur }; });
 })();
@@ -302,7 +302,7 @@ const armTh = (j, v) => { const r = ARM[j], q = sub(v, WC); return Math.atan2(do
 // 画完之后各层慢慢转起来（先缓后匀）
 const armAng = (j, t) => { const x = Math.max(0, t - ARM[j].done); return ARM[j].spin * (x - 1.5 * (1 - Math.exp(-x / 1.5))); };
 const armSpin = (j, t, v) => { const a = armAng(j, t); return a ? add(WC, rotAx(sub(v, WC), POLE, a)) : v; };
-// 每支笔的行程：画（留线）/ 滑（沿刚画好的环走到交点，不留线）/ 跳（换大小不同的环，不留线）/ 等
+// 每支笔的行程：画（留线）/ 飞到下一道环的起点（不留线）/ 等
 const ARM_SEQ = (() => {
   const S = { i: [], s: [] };
   for (const pen of ['i', 's']) {
@@ -310,8 +310,7 @@ const ARM_SEQ = (() => {
     L.forEach((r, k) => {
       Q.push({ t0: r.t0, t1: r.done, k: 'draw', j: r.j, f: u => armPt(r.j, TAU * E(u)) });
       const nx = L[k + 1], end = armPt(r.j, 0), te = r.done + .7;
-      if (nx && nx.R === r.R) { const th = armTh(r.j, armPt(nx.j, 0)); Q.push({ t0: r.done, t1: te, k: 'hide', f: u => armPt(r.j, th * E(u)) }); }
-      else { const to = nx ? armPt(nx.j, 0) : pen === 'i' ? AXIS.a : end, mid = add(lv(end, to, .5), mul(nrm(sub(lv(end, to, .5), WC)), 1.2)); Q.push({ t0: r.done, t1: te, k: 'hide', f: u => bez(end, mid, to, E(u)) }); }
+      { const to = nx ? armPt(nx.j, 0) : pen === 'i' ? AXIS.a : end, mid = add(lv(end, to, .5), mul(nrm(sub(lv(end, to, .5), WC)), 1.2)); Q.push({ t0: r.done, t1: te, k: 'hide', f: u => bez(end, mid, to, E(u)) }); }
     });
     if (pen === 'i') Q.push({ t0: AXIS.t0, t1: AXIS.done, k: 'draw', j: -1, f: u => lv(AXIS.a, AXIS.b, E(u)) });
   }
