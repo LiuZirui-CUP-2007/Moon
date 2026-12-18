@@ -40,6 +40,7 @@ function parseLyrics(txt) {
   timed.sort((x, y) => x[0] - y[0]);
   timed.forEach((r, i) => out.push([r[0], i + 1 < timed.length ? Math.min(timed[i + 1][0], r[0] + 12) : r[0] + 8, r[1]]));
   out.sort((x, y) => x[0] - y[0]);
+  for (let i = out.length - 1; i >= 0; i--) if (out[i][0] > SHANG[0] - .8 && out[i][0] < SHANG[1]) out.splice(i, 1); // 织浑天仪时只写《上邪》
   for (let i = 0; i < out.length; i++) if (!out[i][1]) out[i][1] = out[i + 1] ? out[i + 1][0] : out[i][0] + 6;
   // 行与行之间的段落末尾，最多再停留 3 秒
   for (let i = 0; i < out.length; i++) { const nx = out[i + 1] ? out[i + 1][0] : 1e9; out[i][1] = Math.min(Math.max(out[i][1], out[i][0] + 1.2), nx, out[i][0] + 14); }
@@ -47,9 +48,10 @@ function parseLyrics(txt) {
 }
 function setLyrics(txt) { LYR = parseLyrics(txt); lastT = -1; return LYR.length; }
 
-function vtext(c, str, x, y, size, colr, a, font, gap = 1.22) {
+function vtext(c, str, x, y, size, colr, a, font, gap = 1.22, bold = 0) {
+  if (bold) { c.lineWidth = bold; c.lineJoin = 'round'; c.strokeStyle = rgba(colr, a); }
   const wm = font.match(/^(\d{3}) (.*)$/); c.font = wm ? `${wm[1]} ${size}px ${wm[2]}` : `${size}px ${font}`; c.fillStyle = rgba(colr, a); c.textAlign = 'center'; c.textBaseline = 'middle';
-  [...str].forEach((ch, i) => { if ('，,、。 '.includes(ch)) { if (ch !== ' ') c.fillText('，', x + size * .3, y + i * size * gap - size * .25); } else c.fillText(ch, x, y + i * size * gap); });
+  [...str].forEach((ch, i) => { if ('，,、。 '.includes(ch)) { if (ch !== ' ') c.fillText('，', x + size * .3, y + i * size * gap - size * .25); } else { if (bold) c.strokeText(ch, x, y + i * size * gap); c.fillText(ch, x, y + i * size * gap); } });
 }
 function seal(c, x, y, s, a, text = '圆满') {
   c.save(); c.globalAlpha = a; c.fillStyle = '#b8352a'; c.translate(x, y); c.rotate(-.03);
@@ -88,6 +90,21 @@ function drawLyrics(c, t, tc) {
     if (t >= a && t < b) { const k = P(t, a, b); c.fillStyle = rgba(SUN, .85 * alpha); c.beginPath(); c.arc(x0 + sz * .82, y0 + k * (s.length - 1) * sz * 1.3, 2.6, 0, TAU); c.fill(); }
   }
 }
+// 织浑天仪那一段：不放歌词，只写《上邪》，一拍出一列，加粗加大
+const SHANG = [179.35, 201.3], SHANG_C = ['山无陵', '江水为竭', '冬雷震震', '夏雨雪', '天地合', '乃敢与君绝'];
+function drawShang(c, t, tc) {
+  if (t < SHANG[0] - .1 || t > SHANG[1] + .1) return;
+  const x0 = 1750, y0 = 150, sz = 48, gap = 76, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
+  c.save(); c.shadowColor = 'rgba(255,240,222,.7)'; c.shadowBlur = 9 * scale * dpr; tc = mixC(tc, [46, 28, 30], .62);
+  SHANG_C.forEach((line, j) => {
+    const t0 = j ? deepT[j] - .15 : SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
+    vtext(c, line, x0 - j * gap, y0 + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, 1.26, 1.6);
+  });
+  const a = ss(deepT[6] - .15, deepT[6] + .9, t) * out;
+  c.fillStyle = rgba(SUN, a * .9); c.beginPath(); c.arc(x0, y0 - 52, 4, 0, TAU); c.fill();
+  vtext(c, '《上邪》', x0 - SHANG_C.length * gap + 8, y0 + 5 * sz * 1.26 - 4 * 20 * 1.25 + 10, 20, tc, a * .85, SERIF, 1.25);
+  c.restore();
+}
 function drawTitle(c, a, nt = 0) {
   vtext(c, '落日亲吻银光海', 470, 200, 74, mixC([43, 40, 44], [246, 240, 232], nt), a, BRUSH, 1.08); seal(c, 400, 760, 62, a * .95);
 }
@@ -96,6 +113,7 @@ function drawText(c, t, st) {
   c.save(); if (st.night > .01) { c.shadowColor = `rgba(46,22,30,${.6 * st.night})`; c.shadowBlur = 7 * scale * dpr; }
   if (LYR.length) { drawLyrics(c, t, tc); drawPoems(c, t, tc, POEM_GAPS); }
   else drawPoems(c, t, tc, TEXT);
+  drawShang(c, t, tc);
   c.restore();
   const ta = (1 - ss(5.2, 6.3, t)) * ss(.4, 1.6, t);
   if (ta > .01) drawTitle(c, ta);
