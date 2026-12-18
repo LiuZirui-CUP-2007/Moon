@@ -362,16 +362,7 @@ function sR(t) {
 const RT = pairR(248.36), X0 = RT.ink[0], Z0 = RT.ink[2];
 const sunObjT = t => ({ c: [X0 + 2.6 * clamp(t - 248.36, 0, 22.72) + 6, lerp(9, 3.6, E(P(t, 248.36, 271.08))) - 3.6 * E(P(t, 271.08, 276.2)), Z0 + 72], r: 7, d: .5 + .25 * ss(266, 272, t), o: .95 });
 function inkT(t) { const u = t - 248.36; return [X0 + 2.6 * u, .05 + .75 * ecgMel(t), Z0 + 3 * Math.sin(.35 * u)]; }
-function sunCirT(t) { const so = sunObjT(t), u = t - 248.36; return sunOnCircle(so, PI / 2 - TAU * u / 11.36, 1 - .08 * P(u, 0, 22) + .05 * ecgMel(t)); }
-// 白头偕老：第二句起，橙线从太阳上落下来，走到墨线身旁，两条线踩着同一段旋律并肩往前
-const WALK0 = 254.569, WALK1 = 256.13;
-function sunWalk(t) { const i = inkT(t); return [i[0], i[1], i[2] + 1.5]; }
-function sunT(t) {
-  if (t < WALK0) return sunCirT(t);
-  const k = E(P(t, WALK0, WALK1)); if (k >= 1) return sunWalk(t);
-  const a = sunCirT(WALK0), b = sunWalk(WALK1);
-  return lv(bez(a, [lerp(a[0], b[0], .5), a[1] + 1.5, lerp(a[2], b[2], .3)], b, k), sunWalk(t), k * k);
-}
+function sunT(t) { const so = sunObjT(t), u = t - 248.36; return sunOnCircle(so, PI / 2 - TAU * u / 11.36, 1 - .08 * P(u, 0, 22) + .05 * ecgMel(t)); }
 function sT(t) {
   const ink = t < 248.36 ? lv(pairR(t).ink, inkT(248.36), E(P(t, 244.36, 248.36))) : inkT(t);
   const sun = t < 248.36 ? lv(pairR(t).sun, sunT(248.36), E(P(t, 244.36, 248.36))) : sunT(t);
@@ -383,7 +374,7 @@ const KP = add(inkT(271.08), [1.6, .25, 4.2]);
 function sU(t) {
   const so = sunObjT(t), k = E(P(t, 271.08, 273.4));
   let ink = lv(inkT(271.08 + (t - 271.08) * .5), KP, k);
-  let sun = lv(sunT(271.08 + (t - 271.08) * .5), add(KP, [0, 0, 0]), k);
+  let sun = bez(sunT(271.08), [lerp(so.c[0], KP[0], .5), so.c[1] + 2, lerp(so.c[2], KP[2], .55)], KP, k);
   if (t > 273.4) {
     const s = t - 273.4, w = TAU / 1.25 * s * (1 - .35 * P(s, 0, 2.4)), r = .5 * (1 - ss(1.6, 2.6, s) * .4);
     ink = add(KP, [r * Math.cos(w + PI), .25 * Math.sin(w), r * Math.sin(w + PI)]);
@@ -740,8 +731,8 @@ const MAXG = 9000;
 function mkG() { return { n: 0, tau: new Float32Array(MAXG), P: new Float32Array(MAXG * 3), N: new Float32Array(MAXG * 3), C: new Float32Array(MAXG * 3), L: new Float32Array(MAXG * 3), R: new Float32Array(MAXG * 3), ok: new Uint8Array(MAXG), rk: new Uint8Array(MAXG), w: new Float32Array(MAXG), fa: new Float32Array(MAXG), am: new Float32Array(MAXG) }; }
 const G_I = mkG(), G_S = mkG();
 // 橙线描在太阳上的部分随太阳一起移动（太阳在无穷远处，跟随镜头）
-const ATT = [[0, 35.042, 35.042], [248.36, 254.569, 1e9]];
-const attEnd = tau => { for (const [a, b, e] of ATT) if (tau >= a && tau < b) return e; return 0; };
+const ATT = [[0, 35.042], [248.36, 1e9]];
+const attEnd = tau => { for (const [a, b] of ATT) if (tau >= a && tau < b) return b; return 0; };
 // 绸带：全片从第一段主歌开始慢慢展开；笔尖后面先是一小段素线，再渐渐变宽
 // 绸带只在画教堂拱门时出现，其余时间是原来的线
 const ribbonOn = tau => ss(58.0, 59.8, tau) * (1 - ss(78.6, 80.05, tau));
@@ -764,8 +755,6 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
       const rk = roseK(t, tau); if (rk > 0) { const s = (tau - RS0) / (RS1 - RS0); w = lv(w, A === HS ? roseBloom(s) : roseStem(s), rk); }
       const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am *= 1 - .7 * ss(.25, 1, flyK(t)) * k; }
     }
-    if (A === HI && tau > 19 && tau < 23.5 && w[1] < 0) am *= .3 + .7 * clamp(1 + w[1] / .25);
-    if (A === HS && tau > 248.36 && tau < WALK0) am *= 1 - ss(WALK1, WALK1 + 3, t);
     if (tau > 201.2 && tau < 203.2 && t > 205) am *= 1 - ss(205.5, 212.5, t);
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
     G.tau[n] = tau; G.P.set(w, n * 3); G.N.set(nv, n * 3);
@@ -999,7 +988,7 @@ function render(t) {
     FF = F * (1 + .22 * dz); cp = add(cq, mul(sub(cp, cq), 1 + .22 * dz));
     setCam(cp, cq, st.roll);
   }
-  const wh = .55 * ss(WALK1, 268, t), inkC = mixC(mixC(INK, INKN, nk), [138, 142, 150], wh), sunC = mixC(mixC(SUN, SUNN, nk), [176, 150, 150], wh * 1.1), goldC = mixC(GOLD, GOLDN, nk), silvC = mixC(SILV, SILVN, nk);
+  const inkC = mixC(INK, INKN, nk), sunC = mixC(SUN, SUNN, nk), goldC = mixC(GOLD, GOLDN, nk), silvC = mixC(SILV, SILVN, nk);
   const film = GLX ? nk : 0, flare = Math.max(.8 * ss(178, 182, t), ss(204.2, 205.3, t) * (1 - ss(205.5, 208.5, t)));
   if (GLX) { if (film > .001) GLX.draw(t, st.so, 1, flare); else GLX.clear(); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
