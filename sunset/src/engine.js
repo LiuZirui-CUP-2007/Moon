@@ -1325,27 +1325,18 @@ function render(t) {
       if (!pts[0]) continue;
       const hw = clamp(.08 * FF / pts[0][2], 3, 8), K = scale * dpr;
       const seg = (j, col, a, w) => { const p0 = pts[j], p1 = pts[j + 1]; if (!p0 || !p1 || bk[j] === !!front || a < .01) return; ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); };
-      // 光是“晕”出来的：只画细线，让高斯模糊把光散开，没有硬边的外圈
-      ctx.shadowColor = rgba(glow, 1); ctx.shadowBlur = hw * 2.4 * K;
-      for (let pass = 0; pass < 2; pass++) for (let j = 0; j < NT; j++) { const u = j / NT; seg(j, glow, .8 * MET * (1 - u) ** 1.3, Math.max(.4, hw * .9 * (1 - u))); }
-      ctx.shadowBlur = hw * 1.6 * K;
-      for (let j = 0; j < NT; j++) { const u = j / NT; seg(j, mixC(core, glow, .45 + .5 * u), MET * (1 - u) ** 1.2, Math.max(.35, hw * .55 * (1 - u) ** 1.1)); }
-      ctx.shadowBlur = 0;
-      for (let j = 0; j < NT * .55; j++) { const u = j / (NT * .55); seg(j, core, MET * (1 - u) ** 2, Math.max(.3, hw * .22 * (1 - u))); }
+      // 不要光晕团，也不要白芯（纸上白芯会让两边看着像描了一圈）：同一个颜色，中间最浓、往外一层层淡出
+      const mid = mixC(glow, core, .25);
+      for (const [wk, ak] of [[1.5, .14], [1.0, .26], [.6, .5], [.32, .95]]) for (let j = 0; j < NT; j++) { const u = j / NT; seg(j, mid, ak * MET * (1 - u) ** 1.3, Math.max(.4, hw * wk * (1 - u))); }
       // 碎光：一粒粒自己发光，同样只用模糊出晕
-      ctx.shadowColor = rgba(glow, .9); ctx.shadowBlur = hw * 1.5 * K;
       for (let j = 0; j < 30; j++) {
         const tk = Math.floor(tt * 30) / 30 - j / 30, h = hash(Math.round(tk * 30) * 3.7 + sd); if (h < .4) continue;
         const age = tt - tk, jj = Math.min(NT, Math.round(NT * Math.min(1, age / TL) ** (1 / 1.2))), q = pts[jj]; if (!q || bk[jj] === !!front) continue;
         const dx = (hash(h * 17) - .5) * 24 * age, dy = (hash(h * 29) - .3) * 20 * age + 10 * age * age, a = MET * (1 - age / 1) * (.4 + .6 * h) * (.65 + .35 * Math.sin(t * 19 + h * 40));
-        if (a > .03) { ctx.fillStyle = rgba(mixC(core, glow, .35), a); ctx.beginPath(); ctx.arc(q[0] + dx, q[1] + dy, Math.max(.5, hw * .17), 0, TAU); ctx.fill(); }
+        if (a > .03) { ctx.fillStyle = rgba(mixC(glow, core, .3), a); ctx.beginPath(); ctx.arc(q[0] + dx, q[1] + dy, Math.max(.5, hw * .17), 0, TAU); ctx.fill(); }
       }
-      // 头：一小颗亮芯，光晕交给模糊
-      if (bk[0] !== !!front) {
-        const q = pts[0];
-        ctx.shadowColor = rgba(glow, 1); ctx.shadowBlur = hw * 2.2 * K; ctx.fillStyle = rgba(mixC(core, glow, .25), .75 * MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * .36, 0, TAU); ctx.fill();
-        ctx.shadowBlur = hw * 1.2 * K; ctx.fillStyle = rgba(core, MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * .26, 0, TAU); ctx.fill();
-      }
+      // 头：一小颗亮芯
+      if (bk[0] !== !!front) { const q = pts[0]; for (const [r, al] of [[.75, .15], [.5, .3], [.3, .9]]) { ctx.fillStyle = rgba(mixC(glow, core, .4), al * MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * r, 0, TAU); ctx.fill(); } }
       ctx.shadowBlur = 0;
     }
     ctx.restore();
