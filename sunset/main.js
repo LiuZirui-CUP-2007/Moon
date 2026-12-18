@@ -1590,16 +1590,16 @@ function render(t) {
         const da = ss(A.t1 - .2, A.t1 + .6, t) * ca; if (da < .01) continue;
         for (const sx of [-1, 1]) for (const dx of [-.2, .2]) { const x = NX + sx * ARCH_A + dx; poly3([[x, 0, A.z], [x, ARCH_HP - .1, A.z]], inkC, .3 * da, .015); }
       }
-      const fills = bellT.filter(b => b > 58 && b < 81 && b <= t);
+      const b0 = bellT.find(b => b > 58 && b < 81), fills = b0 !== undefined && t >= b0 ? [0, 1, 2, 3, 4, 5, 6, 7].map(() => b0) : []; // 第一下钟声整扇窗一起亮
       const PAL = [[186, 66, 46], [206, 146, 70], [164, 84, 80], [214, 112, 66], [176, 126, 86], [196, 92, 58], [150, 104, 96], [222, 168, 96]];
       fills.forEach((tb, j) => {
-        const lobe = (j * 3) % 8, pts = [];
+        const lobe = j, pts = [];
         for (let m = 0; m <= 16; m++) { const th = lobe * PI / 4 - PI / 8 + m / 16 * PI / 4, r = 2.4 * (.28 + .72 * Math.abs(Math.cos(4 * th))); pts.push(proj([ROSE[0] + r * Math.cos(th + PI / 2), ROSE[1] + r * Math.sin(th + PI / 2), ROSE[2]])); }
         const c0 = proj(ROSE); if (!c0 || pts.some(p => !p)) return;
         const fl = Math.exp(-(t - tb) / .5);
         ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); pts.forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath();
         const RW = AIMG('rosewindow');
-        if (RW) { const R = FF * 2.4 / c0[2] / .9; ctx.save(); ctx.clip(); ctx.globalAlpha = (.62 + .3 * fl) * ca; ctx.drawImage(RW, c0[0] - R, c0[1] - R, 2 * R, 2 * R); ctx.globalAlpha = 1; ctx.fillStyle = rgba(LIGHT, .35 * fl * ca); ctx.fill(); ctx.restore(); }
+        if (RW) { const R = FF * 2.4 / c0[2] / .78; ctx.save(); ctx.clip(); ctx.globalAlpha = (.85 + .15 * fl) * ca; ctx.drawImage(RW, c0[0] - R, c0[1] - R, 2 * R, 2 * R); ctx.globalAlpha = 1; ctx.fillStyle = rgba(LIGHT, .35 * fl * ca); ctx.fill(); ctx.restore(); }
         else { ctx.fillStyle = rgba(mixC(PAL[j % 8], LIGHT, .45 * fl), (.38 + .35 * fl) * ca); ctx.fill(); }
       });
     }
