@@ -894,6 +894,8 @@ function drawText(c, t, st) {
 }
 // 歌词面板
 {
+  // 链接里 #ly= 带的歌词（base64url），只在本机读取并保存，不经过服务器
+  try { const m = location.hash.match(/ly=([A-Za-z0-9_-]+)/); if (m) { const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); const txt = new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))); if (txt.trim()) localStorage.setItem('sunset-lyrics', txt); history.replaceState(null, '', location.pathname + location.search); } } catch (e) { }
   const box = document.getElementById('lyp'), ta = document.getElementById('lyt'), saved = localStorage.getItem('sunset-lyrics');
   const TEMPLATE = '[主歌1]\n\n[主歌2]\n\n[导歌]\n\n[副歌A]\n\n[副歌B]\n';
   ta.value = saved || TEMPLATE;
