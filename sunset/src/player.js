@@ -22,8 +22,18 @@ function play(at) {
     src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination);
     const off = at + lead; startAt = actx.currentTime + .03 - off; src.start(actx.currentTime + .03, Math.max(0, off));
     src.onended = () => { if (playing && now() >= DUR - .1) { playing = false; pausedAt = DUR; } };
-  } else { el.currentTime = at; const pr = el.play(); if (pr) pr.catch(() => say('浏览器拦截了声音，请按空格重新播放')); elT = { mt: at, pt: performance.now() }; }
+  } else { if (Math.abs(el.currentTime - at) > .05) el.currentTime = at; elPlay(); elT = { mt: at, pt: performance.now() }; }
   playing = true; $('pp').textContent = '❚❚';
+}
+// <audio> 起播：被拦（NotAllowed）就记下来，下一次点击/按键时在手势里自动补播；被打断（Abort，常见于 Safari 还在缓冲）就等能播了再试
+let blocked = false;
+function elPlay() {
+  const pr = el.play(); if (!pr) return;
+  pr.then(() => { blocked = false; }).catch(e => {
+    if (!playing) return;
+    if (e && e.name === 'NotAllowedError') { blocked = true; say('浏览器拦截了声音，点一下画面就好'); }
+    else el.addEventListener('canplay', () => { if (playing && el.paused) elPlay(); }, { once: true });
+  });
 }
 function pause() {
   if (!playing) return; pausedAt = clamp(now(), 0, DUR); playing = false; $('pp').textContent = '▶';
@@ -75,18 +85,20 @@ go.addEventListener('click', async () => {
   gate.classList.add('gone'); document.body.classList.add('started'); play(0); wake();
   setTimeout(() => {
     if (buf && actx.state !== 'running') { const at = now(); useElement(); play(at); say('已切换为普通音频播放'); }
-    else if (el && el.paused && playing) say('浏览器拦截了声音，请按空格重新播放');
+    else if (el && el.paused && playing && !blocked) elPlay();
   }, 1200);
 });
 // 任何一次点击或按键都顺手唤醒音频引擎
-const unlock = () => { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } if (actx && actx.state !== 'running') actx.resume().catch(() => { }); };
+let resumedBy = null, resumedAt = -1e9;
+const unlock = ev => { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } if (actx && actx.state !== 'running') actx.resume().catch(() => { }); if (el && playing && el.paused) { resumedBy = ev; resumedAt = performance.now(); elT = { mt: el.currentTime, pt: performance.now() }; elPlay(); } };
 addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true);
-$('pp').addEventListener('click', toggle);
+$('pp').addEventListener('click', () => { if (performance.now() - resumedAt > 700) toggle(); });
 $('fs').addEventListener('click', () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) { } });
 $('track').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * DUR); });
 addEventListener('keydown', e => {
   if (e.target.tagName === 'TEXTAREA' || $('lyp').classList.contains('on')) return;
   if (!gate.classList.contains('gone')) return;
+  if (resumedBy === e) { wake(); return; } // 这一下已经用来补播声音了，不再当暂停
   if (e.code === 'Space') { e.preventDefault(); toggle(); }
   else if (e.key === 'ArrowRight') seek(now() + (e.shiftKey ? 1 : 5));
   else if (e.key === 'ArrowLeft') seek(now() - (e.shiftKey ? 1 : 5));
@@ -110,6 +122,7 @@ function frame() {
 }
 document.fonts && document.fonts.ready.then(() => { lastT = -1; });
 try { Promise.all([document.fonts.load('700 30px "Noto Serif SC"'), document.fonts.load('400 30px "Noto Serif SC"'), document.fonts.load('74px "Ma Shan Zheng"')]).then(() => { lastT = -1; }); } catch (e) { }
+window.__pl = () => ({ playing, blocked, paused: el && el.paused, ct: el && el.currentTime });
 requestAnimationFrame(frame);
 load();
 }
