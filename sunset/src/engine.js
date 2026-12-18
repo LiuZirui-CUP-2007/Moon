@@ -1315,47 +1315,38 @@ function render(t) {
   const drawMet = front => {
     const MET = ss(150.05, 150.4, t) * (1 - ss(172.6, 173.1, t)); if (MET < .01) return;
     ctx.save(); ctx.lineCap = 'round';
-    for (const [A, core, glow, sd] of [[HI, [226, 238, 255], [70, 120, 235], 1], [HS, [255, 236, 214], [236, 84, 52], 2]]) {
+    for (const [A, core, glow, sd] of [[HI, [222, 236, 255], [70, 120, 235], 1], [HS, [255, 230, 206], [236, 84, 52], 2]]) {
       const NT = 40, TL = .62, pts = [], bk = [];
       for (let j = 0; j <= NT; j++) {
-        const tau = tt - TL * j / NT, ww = xf ? wedW(tau) : 0, X = v => ww > 0 ? lv(v, xf(v), ww) : v, u = windU(tau);
+        const tau = tt - TL * (j / NT) ** 1.2, ww = xf ? wedW(tau) : 0, X = v => ww > 0 ? lv(v, xf(v), ww) : v, u = windU(tau);
         const q = proj(X(at3(A, tau))), rc = proj(X(A === HI ? ringB(u) : ringA(-u)));
         pts.push(q); bk.push(q && rc ? q[2] > rc[2] : false);
       }
       if (!pts[0]) continue;
-      const hw = clamp(.08 * FF / pts[0][2], 2.4, 8);
-      // 外层柔光
-      for (let j = 0; j < NT; j++) {
-        const a = pts[j], b = pts[j + 1]; if (!a || !b || bk[j] === !!front) continue; const u = j / NT;
-        ctx.strokeStyle = rgba(glow, .2 * MET * (1 - u) ** 1.4); ctx.lineWidth = hw * 4.5 * (1 - .7 * u);
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      const hw = clamp(.08 * FF / pts[0][2], 3, 8), K = scale * dpr;
+      const seg = (j, col, a, w) => { const p0 = pts[j], p1 = pts[j + 1]; if (!p0 || !p1 || bk[j] === !!front || a < .01) return; ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); };
+      // 光是“晕”出来的：只画细线，让高斯模糊把光散开，没有硬边的外圈
+      ctx.shadowColor = rgba(glow, 1); ctx.shadowBlur = hw * 2.4 * K;
+      for (let pass = 0; pass < 2; pass++) for (let j = 0; j < NT; j++) { const u = j / NT; seg(j, glow, .8 * MET * (1 - u) ** 1.3, Math.max(.4, hw * .9 * (1 - u))); }
+      ctx.shadowBlur = hw * 1.6 * K;
+      for (let j = 0; j < NT; j++) { const u = j / NT; seg(j, mixC(core, glow, .45 + .5 * u), MET * (1 - u) ** 1.2, Math.max(.35, hw * .55 * (1 - u) ** 1.1)); }
+      ctx.shadowBlur = 0;
+      for (let j = 0; j < NT * .55; j++) { const u = j / (NT * .55); seg(j, core, MET * (1 - u) ** 2, Math.max(.3, hw * .22 * (1 - u))); }
+      // 碎光：一粒粒自己发光，同样只用模糊出晕
+      ctx.shadowColor = rgba(glow, .9); ctx.shadowBlur = hw * 1.5 * K;
+      for (let j = 0; j < 30; j++) {
+        const tk = Math.floor(tt * 30) / 30 - j / 30, h = hash(Math.round(tk * 30) * 3.7 + sd); if (h < .4) continue;
+        const age = tt - tk, jj = Math.min(NT, Math.round(NT * Math.min(1, age / TL) ** (1 / 1.2))), q = pts[jj]; if (!q || bk[jj] === !!front) continue;
+        const dx = (hash(h * 17) - .5) * 24 * age, dy = (hash(h * 29) - .3) * 20 * age + 10 * age * age, a = MET * (1 - age / 1) * (.4 + .6 * h) * (.65 + .35 * Math.sin(t * 19 + h * 40));
+        if (a > .03) { ctx.fillStyle = rgba(mixC(core, glow, .35), a); ctx.beginPath(); ctx.arc(q[0] + dx, q[1] + dy, Math.max(.5, hw * .17), 0, TAU); ctx.fill(); }
       }
-      ctx.shadowColor = rgba(glow, .9); ctx.shadowBlur = 12 * scale * dpr;
-      for (let j = 0; j < NT; j++) {
-        const a = pts[j], b = pts[j + 1]; if (!a || !b || bk[j] === !!front) continue; const u = j / NT, f = (1 - u) ** 1.8;
-        ctx.strokeStyle = rgba(mixC(core, glow, .35 + .6 * u), MET * f); ctx.lineWidth = Math.max(.5, hw * 1.7 * (1 - u) ** 1.1 * Math.min(1, .45 + 6 * u)); // 头部收尖，不做成圆点
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      // 头：一小颗亮芯，光晕交给模糊
+      if (bk[0] !== !!front) {
+        const q = pts[0];
+        ctx.shadowColor = rgba(glow, 1); ctx.shadowBlur = hw * 2.2 * K; ctx.fillStyle = rgba(mixC(core, glow, .25), .75 * MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * .36, 0, TAU); ctx.fill();
+        ctx.shadowBlur = hw * 1.2 * K; ctx.fillStyle = rgba(core, MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * .26, 0, TAU); ctx.fill();
       }
       ctx.shadowBlur = 0;
-      // 细亮的芯
-      for (let j = 0; j < NT * .6; j++) {
-        const a = pts[j], b = pts[j + 1]; if (!a || !b || bk[j] === !!front) continue; const u = j / (NT * .6);
-        ctx.strokeStyle = rgba(mixC(core, [255, 255, 255], .5), .9 * MET * (1 - u) ** 2); ctx.lineWidth = Math.max(.4, hw * .45 * (1 - u));
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-      }
-      // 尾巴上掉下的碎光
-      for (let j = 0; j < 20; j++) {
-        const tk = Math.floor(tt * 30) / 30 - j / 30, h = hash(Math.round(tk * 30) * 3.7 + sd); if (h < .4) continue;
-        const age = tt - tk, jj = Math.min(NT, Math.round(age / .67 * NT)), q = pts[jj]; if (!q || bk[jj] === !!front) continue;
-        const dx = (hash(h * 17) - .5) * 30 * age, dy = (hash(h * 29) - .2) * 26 * age, a = MET * (1 - age / .67) * (.4 + .6 * h);
-        if (a > .02) { ctx.fillStyle = rgba(mixC(core, glow, .5), a); ctx.beginPath(); ctx.arc(q[0] + dx, q[1] + dy, Math.max(.6, hw * .28), 0, TAU); ctx.fill(); }
-      }
-      // 头部只是一团柔光，不做成亮点
-      if (bk[0] !== !!front) {
-        const q = pts[0], g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], hw * 3.2);
-        g.addColorStop(0, rgba(mixC(core, glow, .3), .7 * MET)); g.addColorStop(.4, rgba(glow, .25 * MET)); g.addColorStop(1, rgba(glow, 0));
-        ctx.fillStyle = g; ctx.fillRect(q[0] - hw * 3.2, q[1] - hw * 3.2, hw * 6.4, hw * 6.4);
-      }
     }
     ctx.restore();
   };
