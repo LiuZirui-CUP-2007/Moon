@@ -385,7 +385,7 @@ const AXIS = { t0: deepT[6], done: deepT[6] + 1.6, a: add(WC, mul(POLE, -SPH * 1
 const armPt = (j, th) => { const r = ARM[j]; return add(WC, add(mul(r.e[0], r.R * Math.cos(th)), mul(r.e[1], r.R * Math.sin(th)))); };
 const armTh = (j, v) => { const r = ARM[j], q = sub(v, WC); return Math.atan2(dot(q, r.e[1]), dot(q, r.e[0])); };
 // 画完之后各层慢慢转起来（先缓后匀）
-const armAng = (j, t) => { const x = Math.max(0, t - ARM[j].done); return ARM[j].spin * (x - 1.5 * (1 - Math.exp(-x / 1.5))); };
+const armAng = (j, t) => { const x = Math.max(0, t - ARM[j].done), sp = ARM[j].spin; return sp * (x - 1.5 * (1 - Math.exp(-x / 1.5))) + Math.sign(sp) * PI / 8 * hovSteps(t); };
 const armSpin = (j, t, v) => { const a = armAng(j, t); return a ? add(WC, rotAx(sub(v, WC), POLE, a)) : v; };
 // 每支笔的行程：画（留线）/ 飞到下一道环的起点（不留线）/ 等
 const ARM_SEQ = (() => {
@@ -473,11 +473,13 @@ function roseStem(s) {
 // 线圈画出来两秒后就顺着线流进玫瑰：两点半起花苞先成形，边画边开，到 2:52 整朵开满
 const roseK = (t, tau) => 0;
 // 婚礼物件（戒指、缠绕、浑天仪）整体缓慢旋转；鼓点时轻微胀缩
-// 日夜兼程：浑天仪停在半空，之后每一拍转一格（不再匀速转）
+// 戒指阶段整体缓慢转，好让镜头看全两枚戒指
+// 真浑天仪外层（六合仪）是固定不动的，只有里面的三辰仪、四游仪绕极轴转；所以开始织浑天仪以后整体不再转，日夜兼程悬停时改成里面几层踩着拍子各转一格
 let HOVB = null;
+const hovSteps = t => { if (t < 202.9) return 0; HOVB ||= beatT.filter(b => b > 202.9 && b < 209.3); let n = 0; for (const b of HOVB) n += E(P(t, b, b + .3)); return n; };
 function wedYaw(t) {
-  const tc = Math.min(t, 202.96), x = Math.max(0, tc - 146); let y = .17 * (x - (1 - Math.exp(-x))) + .12 * Math.max(0, tc - 179.7) ** 1.3 * .3;
-  if (t > 202.9) { HOVB ||= beatT.filter(b => b > 202.9 && b < 209.3); for (const b of HOVB) y += PI / 8 * E(P(t, b, b + .3)); }
+  const tc = Math.min(t, deepT[0]), x = Math.max(0, tc - 146); let y = .17 * (x - (1 - Math.exp(-x))) + .12 * Math.max(0, tc - 179.7) ** 1.3 * .3;
+
   return y;
 }
 { const a = .6785 * (1 - E(P(176.5, 172.3, 203))); HE1 = rotY([Math.cos(a), 0, Math.sin(a)], -wedYaw(176.5)); }
@@ -610,7 +612,7 @@ const NI = ribbonFrames(HI, t => 1.7 * t + .8 * Math.sin(.3 * t)), NSN = ribbonF
 const STAR_D = nrm([-.24, .3, 1]);
 const flyK = t => E(P(t, 209.44, 212.4));
 function wedXform(t) {
-  const k1 = E(P(t, 201.24, 203.4)), k2 = flyK(t), yaw = wedYaw(t), tilt = .16 * Math.sin(.13 * t) * (1 - k1) + .05 * Math.sin(.7 * t) * k1;
+  const k1 = E(P(t, 201.24, 203.4)), k2 = flyK(t), yaw = wedYaw(t), tilt = .16 * Math.sin(.13 * Math.min(t, deepT[0]));
   const sc = (1 + .035 * drums(t)) * lerp(1, .62, k1) * lerp(1, .12, k2);
   let c = lv(WC, add(HV, [0, .3 * Math.sin(1.1 * t) * (1 - k2), 0]), k1);
   if (k2 > 0 && CAM) c = lv(c, add(CAM.p, mul(STAR_D, 700)), k2 * k2 * (3 - 2 * k2) * .3 + .7 * k2 ** 2.2);
