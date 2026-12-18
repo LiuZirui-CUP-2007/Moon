@@ -555,17 +555,18 @@ beatT.forEach((bt, i) => { if (bt > 203 && bt < 244) { const m = midR(bt); RIP.p
 const LANT_SEA = [], LANT_SKY = [], BIRDS = [];
 let ROSE_SPR = null;
 // 千瓣成心：线上的玫瑰踩着鼓点开；2:52 黄昏亮起时顺着线一路炸开，花瓣卷成旋风，再跟着笔尖铺满整颗心；最后随浑天仪飞进落日
-const BURST0 = 172.3, BURST_W = .9, PETAL_N = 44;
+const BURST0 = 172.3, BURST_W = .9, PETAL_N = 40;
 let PETALS_H = [];
 function initPetals() {
   const nb = t => { const i = bs(beatT, t); return beatT[Math.min(beatT.length - 1, i + 1)] || t; };
   const dummy = { c: [0, 0, 0], r: 1 };
   // 心上第 u 处被笔画到的时刻（u = π·E(P(t,173,178.3)) 的反函数）
   const tOfU = u => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (PI * E(m) < u) lo = m; else hi = m; } return 173 + 5.3 * lo; };
-  VINE_I.forEach(V => { V.open = nb(V.t + .15); V.tb = BURST0 + BURST_W * clamp((V.t - VINE[0].t) / (VINE[VINE.length - 1].t - VINE[0].t)); });
+  VINE_I.forEach(V => { V.open ??= nb(V.t + .15); V.tb = BURST0 + BURST_W * clamp((V.t - VINE[0].t) / (VINE[VINE.length - 1].t - VINE[0].t)); });
   VINE.forEach((V, i) => {
-    V.open = nb(V.t + .15); V.tb = BURST0 + BURST_W * i / Math.max(1, VINE.length - 1);
+    V.open ??= nb(V.t + .15); V.tb = BURST0 + BURST_W * i / Math.max(1, VINE.length - 1);
     V.pb = wedXform(V.tb)(V.p);
+    if (!V.big) return; // 只有大朵炸成花瓣
     for (let j = 0; j < PETAL_N; j++) {
       const id = i * PETAL_N + j, h = k => hash(id * 13.17 + k * 7.31);
       // 花瓣汇向两枚戒带：笔描到哪里，那里的花瓣就落下、化进戒圈
@@ -671,25 +672,20 @@ function mkIrisSprite(pal, open) {
   return c;
 }
 
-// 互相绕圈时带出的线上长出玫瑰：橙线每隔一小段开一朵，墨线上长叶
-const VINE = [];
+// 互相绕圈时两枚圈上开满花：红玫瑰开在红圈上、蓝鸢尾开在黑圈上；流星掠过的地方一路密密地开小花，踩到拍点开一朵大的
+const VINE = [], VINE_I = [];
 {
+  const mk = (tau, kind, k, big) => {
+    const u = kind ? -windU(tau) : windU(tau), rad = kind ? [Math.cos(u), Math.sin(u), 0] : [Math.cos(u), 0, Math.sin(u)], ax = kind ? [0, 0, 1] : [0, 1, 0];
+    const a = big ? 0 : TAU * hash(k * 4.13 + kind * 9.7), r = big ? .06 : .16 + .1 * hash(k * 2.71 + kind);
+    const p = add(kind ? ringA(u) : ringB(u), add(mul(rad, r * Math.cos(a) + .04), mul(ax, r * Math.sin(a))));
+    const s = big ? .44 + .1 * hash(k * 3.1 + kind) : .17 + .07 * hash(k * 5.9 + kind);
+    return { t: tau, p, s, ph: hash(k * 7.7 + kind * 3) * TAU, kind, big, open: big ? tau + .08 : tau + .1 };
+  };
   let k = 0;
-  for (let tau = 151.3; tau < 172.1; tau += .95, k++) {
-    // 红花开在红圈（橙线画的那枚）上：开在墨色流星此刻掠过的位置
-    const p = add(ringB(windU(tau)), mul([Math.cos(windU(tau)), 0, Math.sin(windU(tau))], .06)), o = Math.floor(tau * RATE) * 3, n = [NSN[o], NSN[o + 1], NSN[o + 2]], out = sub(p, WC);
-    const ax = nrm(dot(n, out) < 0 ? mul(n, -1) : n), tg = nrm(sub(at3(HS, tau + .02), at3(HS, tau - .02)));
-    VINE.push({ t: tau, p, ax, u: nrm(cross(ax, tg)), v: tg, s: .34 + .14 * hash(k * 3.1) + .1 * (k % 3 === 0), ph: hash(k * 7.7) * TAU, kind: 0 });
-  }
-}
-// 墨线上开蓝黑色的鸢尾，和橙线上的玫瑰错开半拍
-const VINE_I = [];
-{
-  let k = 0;
-  for (let tau = 151.77; tau < 172.1; tau += .95, k++) {
-    const u = -windU(tau); // 蓝花开在黑圈上：开在红色流星此刻掠过的位置
-    VINE_I.push({ t: tau, p: add(ringA(u), mul([Math.cos(u), Math.sin(u), 0], .06)), s: .3 + .12 * hash(k * 5.9 + 2) + .08 * (k % 3 === 1), ph: hash(k * 3.3 + 9) * TAU, kind: 1 });
-  }
+  for (let tau = 151.3; tau < 172.1; tau += .2, k++) { VINE.push(mk(tau, 0, k, 0)); VINE_I.push(mk(tau + .1, 1, k, 0)); }
+  for (const b of beatT) if (b > 151.4 && b < 172.1) { k++; VINE.push(mk(b - .08, 0, k, 1)); VINE_I.push(mk(b - .08, 1, k, 1)); }
+  VINE.sort((x, y) => x.t - y.t); VINE_I.sort((x, y) => x.t - y.t);
 }
 beatT.forEach((bt, i) => {
   if (bt < 203.5 || bt > 243) return;
@@ -1498,43 +1494,56 @@ function render(t) {
       });
     }
   }
-  // 双向奔赴：两条线各执一边，中间连成一条宽绸带——墨黑渐到朱红；每一拍一道光泽从笔尖扫回去，心跳同步时泛金；两线开始盘旋就从中间收拢回两条线
+  // 双向奔赴：两条线各执一边，中间铺开一条红毯——丝绒的深红，边上压暗、中间起绒光；顺着走向用细纤维一缕缕画，不再一块块拼
+  // 每一拍一道光泽从笔尖扫回去；心跳同步时两边亮起金边；两线开始盘旋就从中间收拢回两条线
   if (t > 120.76 && t < 133.9) {
-    const T0 = 120.76, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), NB = 6, q = [];
+    const T0 = 120.76, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
     const beats = []; for (let j = bs(beatT, t); j >= 0 && beatT[j] > T0 - .1; j--) if (beatT[j] < 132.6 && t - beatT[j] < 2.5) beats.push(beatT[j]);
-    let prev = null;
     for (let tau = T0; ; tau = Math.min(T1, tau + 1 / 30)) {
-      const sm = (H, d = 0) => { let o = [0, 0, 0]; for (let k = -3; k <= 3; k++) o = add(o, at3(H, clamp(tau + d + k * .07, T0, t))); return mul(o, 1 / 7); }; // 绸带的边比线顺滑：心跳的尖峰只留在线上
+      const sm = (H, d = 0) => { let o = [0, 0, 0], ws = 0; for (let k = -6; k <= 6; k++) { const w = Math.exp(-k * k / 12); o = add(o, mul(at3(H, clamp(tau + d + k * .07, T0, t)), w)); ws += w; } return mul(o, 1 / ws); }; // 毯边比线顺滑：心跳的尖峰只留在线上
       const a = sm(HI), b = sm(HS), A = proj(lv(a, b, .04)), B = proj(lv(b, a, .04));
-      let f = 1; if (A && B) { const m = lv(a, b, .5), tg = sub(lv(sm(HI, .12), sm(HS, .12), .5), m), n = nrm(cross(sub(b, a), tg)); f = lerp(.6, 1, ss(-.25, .25, -dot(n, nrm(sub(CAM.p, m))))); }
-      const cur = A && B ? { A, B, tau, gw: ss(T0, T0 + .6, tau), f } : null;
-      if (prev && cur) q.push([prev, cur, (prev.A[2] + cur.B[2] + prev.B[2] + cur.A[2]) / 4]);
-      prev = cur; if (tau >= T1) break;
+      let f = 1; if (A && B) { const m = lv(a, b, .5), tg = sub(lv(sm(HI, .12), sm(HS, .12), .5), m), n = nrm(cross(sub(b, a), tg)); f = lerp(.58, 1, ss(-.25, .25, -dot(n, nrm(sub(CAM.p, m))))); }
+      let sh = 0; for (const bb of beats) { const c = t - (t - bb) * 7; sh += Math.exp(-(((tau - c) / .35) ** 2)) * Math.exp(-(t - bb) / .9); }
+      S.push(A && B ? { A, B, tau, gw: ss(T0, T0 + .6, tau), f, sh: Math.min(1, sh), sync: ss(128, 132, tau) } : null);
+      if (tau >= T1) break;
     }
-    q.sort((x, y) => y[2] - x[2]);
-    const half = (1 - close) / 2;
+    const fm = (f, sd) => close > 0 ? (sd ? f * (1 - close) : 1 - (1 - f) * (1 - close)) : f;
+    const PT = (q, f, sd = f < .5) => { const g = lerp(.5, fm(f, sd), q.gw); return [lerp(q.A[0], q.B[0], g), lerp(q.A[1], q.B[1], g)]; };
+    const SHD = [70, 6, 16], BASE = [158, 16, 30], LITE = [205, 46, 54];
+    const Q0 = S.filter(Boolean); if (Q0.length > 1) {
+    // 投影之后的两条边再顺一遍，去掉近处一节节的锯齿
+    const Q = Q0.map((q, i) => { const o = { ...q, A: [0, 0, q.A[2]], B: [0, 0, q.B[2]] }; let ws = 0; for (let k = -3; k <= 3; k++) { const r = Q0[i + k]; if (!r) continue; const w = 4 - Math.abs(k); ws += w; for (const e of ['A', 'B']) { o[e][0] += r[e][0] * w; o[e][1] += r[e][1] * w; } } for (const e of ['A', 'B']) { o[e][0] /= ws; o[e][1] /= ws; } return o; });
+    // 一整条一笔铺下来：宽度方向分成很多条细绒，每条从头到尾是一个面，没有横向接缝
+    const band = (f0, f1, i0 = 0, i1 = Q.length - 1) => { const sd = f0 + f1 < 1; ctx.beginPath(); let p = PT(Q[i0], f0, sd); ctx.moveTo(p[0], p[1]); for (let i = i0 + 1; i <= i1; i++) { p = PT(Q[i], f0, sd); ctx.lineTo(p[0], p[1]); } for (let i = i1; i >= i0; i--) { p = PT(Q[i], f1, sd); ctx.lineTo(p[0], p[1]); } ctx.closePath(); };
+    const split = close > 0 ? [[0, .5], [.5, 1]] : [[0, 1]];
     ctx.save(); ctx.lineJoin = 'round';
-    for (const [p0, p1] of q) {
-      const sync = ss(128, 132, p1.tau);
-      let sh = 0; for (const bb of beats) { const c = t - (t - bb) * 7; sh += Math.exp(-(((p1.tau - c) / .35) ** 2)) * Math.exp(-(t - bb) / .9); }
-      // 正反面：四边形在屏幕上的绕向翻转时就是看到了背面
-      const back = p1.f;
-      const dk = c => c.map(v => v * back), gl = Math.min(.7, .5 * sh + .12 * sync);
-      const cI = dk(mixC(mixC(INK, inkC, .5), LIGHT, gl * .4)), cS = dk(mixC(sunC, LIGHT, gl * .4)), cM = dk(mixC(mixC(mixC([96, 40, 34], sunC, .35), goldC, .5 * sync), LIGHT, gl));
-      const L = (P, f) => [lerp(P.A[0], P.B[0], f), lerp(P.A[1], P.B[1], f)];
-      // 收拢：左半幅贴着墨线、右半幅贴着朱线各自收窄
-      for (const [f0, f1] of close > 0 ? [[0, half], [1 - half, 1]] : [[0, 1]]) {
-        const w0 = p0.gw, w1 = p1.gw, g0 = f => lerp(.5, f, w0), g1 = f => lerp(.5, f, w1);
-        const a0 = L(p0, g0(f0)), b0 = L(p0, g0(f1)), b1 = L(p1, g1(f1)), a1 = L(p1, g1(f0));
-        const gA = L(p1, 0), gB = L(p1, 1);
-        if (Math.hypot(gB[0] - gA[0], gB[1] - gA[1]) < .5) continue;
-        const g = ctx.createLinearGradient(gA[0], gA[1], gB[0], gB[1]);
-        g.addColorStop(0, rgba(cI, 1)); g.addColorStop(.5, rgba(cM, 1)); g.addColorStop(1, rgba(cS, 1));
-        ctx.fillStyle = ctx.strokeStyle = g; ctx.lineWidth = .8;
-        ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(b0[0], b0[1]); ctx.lineTo(b1[0], b1[1]); ctx.lineTo(a1[0], a1[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
-      }
+    const K = 22;
+    for (let k = 0; k < K; k++) {
+      const f0 = k / K, f1 = (k + 1) / K, f = (f0 + f1) / 2, e = Math.abs(f - .5) * 2, nap = 1 + .06 * (hash(k * 3.7) - .5);
+      let c = e > .7 ? mixC(BASE, SHD, ss(.7, 1, e)) : mixC(LITE, BASE, ss(0, .7, e)); c = c.map(v => clamp(v * nap, 0, 255));
+      ctx.fillStyle = ctx.strokeStyle = rgba(c, 1); ctx.lineWidth = .8; band(f0, f1); ctx.fill(); ctx.stroke();
+    }
+    // 翻到背面的那几段压暗
+    ctx.fillStyle = rgba([36, 0, 8], .42);
+    for (let i = 0; i < Q.length; i++) { if (Q[i].f > .8) continue; let j = i; while (j + 1 < Q.length && Q[j + 1].f <= .8) j++; if (j > i) { for (const [s0, s1] of split) { band(s0, s1, Math.max(0, i - 1), Math.min(Q.length - 1, j + 1)); ctx.fill(); } } i = j; }
+    // 每一拍一道绒光顺着毯子扫回去
+    for (const bb of beats) {
+      const a0 = Math.exp(-(t - bb) / .9); if (a0 < .03) continue;
+      const c = t - (t - bb) * 7, ia = Q.findIndex(q => q.tau > c - .7), ib = Q.findIndex(q => q.tau > c + .7);
+      const i0 = Math.max(0, ia < 0 ? Q.length - 1 : ia), i1 = ib < 0 ? Q.length - 1 : ib; if (i1 - i0 < 2) continue;
+      const pa = PT(Q[i0], .5), pb = PT(Q[i1], .5), g = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]);
+      g.addColorStop(0, rgba([255, 170, 150], 0)); g.addColorStop(.5, rgba([255, 170, 150], .38 * a0)); g.addColorStop(1, rgba([255, 170, 150], 0));
+      ctx.fillStyle = g; for (const [s0, s1] of split) { band(s0 + (s1 - s0) * .15, s1 - (s1 - s0) * .15, i0, i1); ctx.fill(); }
+    }
+    // 金边：心跳同步之后两侧亮起
+    const gi = Q.findIndex(q => q.sync > .02);
+    if (gi >= 0 && close < 1) for (const f of [.07, .93]) {
+      const L = Q.slice(gi).map(q => PT(q, f)), last = Q[Q.length - 1];
+      ctx.strokeStyle = rgba(goldC, .9 * last.sync * (1 - close)); ctx.lineWidth = Math.max(1, Math.hypot(last.B[0] - last.A[0], last.B[1] - last.A[1]) * .025);
+      ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const p of L) ctx.lineTo(p[0], p[1]); ctx.stroke();
     }
     ctx.restore();
+    }
   }
   // 空中光环
   {
