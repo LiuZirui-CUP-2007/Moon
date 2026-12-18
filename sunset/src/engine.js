@@ -242,16 +242,17 @@ function sI(t) {
 function zJ(t) { return ZJ + 2.8 * (t - 108.76); }
 function sepJ(t) { const u = t - 108.76; return lerp(lerp(8, 2.6, E(P(u, 0, 12))), 1.3, E(P(u, 12, 22))); }
 function lunge(t, odd) { if (t < 114.76 || t > 120.76) return 0; const v = (t - 114.76) / 1.5, k = Math.floor(v); return (k % 2 === (odd ? 1 : 0)) ? 1.1 * Math.sin(PI * (v - k)) : 0; }
+let NOBEAT = false; // 红毯用：两条线去掉心跳尖峰后的平滑轨迹
 function pairJ(t) {
   const z = zJ(t), s = sepJ(t), c = ss(120.76, 132.76, t);
   const w = ss(118, 122, t) * (1 - ss(130.5, 133.5, t)), ph = lerp(2.2, 0, c);
-  const yI = 1.0 + .85 * ecgL(t) + w * .7 * Math.sin(1.3 * (t - 108.76));
-  const yS = 1.0 + .85 * ecgR(t) + w * .7 * Math.sin(1.3 * (t - 108.76) + ph);
+  const yI = 1.0 + (NOBEAT ? 0 : .85 * ecgL(t)) + w * .7 * Math.sin(1.3 * (t - 108.76));
+  const yS = 1.0 + (NOBEAT ? 0 : .85 * ecgR(t)) + w * .7 * Math.sin(1.3 * (t - 108.76) + ph);
   return { ink: [NX - s + lunge(t, 0), yI, z], sun: [NX + s - lunge(t, 1), yS, z] };
 }
 function helixL(t) {
   const z = zJ(t), ph = PI + 3.6 * (t - 132.76) * ss(132.76, 134.5, t), R = 1.3, ax = [NX, 1.0 + .6 * ss(132.76, 136, t) + .4 * ss(140, 144.7, t) * (t - 140), z];
-  const hl = ecgL(t) * .3, hr = ecgR(t) * .3;
+  const hl = NOBEAT ? 0 : ecgL(t) * .3, hr = NOBEAT ? 0 : ecgR(t) * .3;
   return { ink: add(ax, [R * Math.cos(ph), R * Math.sin(ph) + hl, 0]), sun: add(ax, [-R * Math.cos(ph), -R * Math.sin(ph) + hr, 0]), ax };
 }
 function sJ(t) {
@@ -451,6 +452,10 @@ const HI = new Float32Array(NS * 3), HS = new Float32Array(NS * 3), SCN = new Fl
     CP.set(p, i * 3); CQ.set(q, i * 3);
   }
 }
+// 红毯两边：同一套轨迹，但不带心跳
+const CT0 = 120, CN = Math.ceil(15 * RATE), HIc = new Float32Array(CN * 3), HSc = new Float32Array(CN * 3);
+NOBEAT = true; for (let i = 0; i < CN; i++) { const s = stateAt(CT0 + i / RATE); HIc.set(s.ink, i * 3); HSc.set(s.sun, i * 3); } NOBEAT = false;
+const atC = (A, t) => { const x = clamp((t - CT0) * RATE, 0, CN - 1.001), i = Math.floor(x), f = x - i; return [lerp(A[i * 3], A[i * 3 + 3], f), lerp(A[i * 3 + 1], A[i * 3 + 4], f), lerp(A[i * 3 + 2], A[i * 3 + 5], f)]; };
 const at3 = (A, t) => { const x = clamp(t * RATE, 0, NS - 1.001), i = Math.floor(x), f = x - i; return [lerp(A[i * 3], A[i * 3 + 3], f), lerp(A[i * 3 + 1], A[i * 3 + 4], f), lerp(A[i * 3 + 2], A[i * 3 + 5], f)]; };
 
 // 绸带的法线：沿笔迹做平行移动（不会突然翻面），再叠一个缓慢的扭转
@@ -1512,9 +1517,9 @@ function render(t) {
     const T0 = 120.76, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
     const beats = []; for (let j = bs(beatT, t); j >= 0 && beatT[j] > T0 - .1; j--) if (beatT[j] < 132.6 && t - beatT[j] < 2.5) beats.push(beatT[j]);
     for (let tau = T0; ; tau = Math.min(T1, tau + 1 / 30)) {
-      const sm = (H, d = 0) => { let o = [0, 0, 0], ws = 0; for (let k = -6; k <= 6; k++) { const w = Math.exp(-k * k / 12); o = add(o, mul(at3(H, clamp(tau + d + k * .07, T0, t)), w)); ws += w; } return mul(o, 1 / ws); }; // 毯边比线顺滑：心跳的尖峰只留在线上
-      const a = sm(HI), b = sm(HS), A = proj(lv(a, b, .04)), B = proj(lv(b, a, .04));
-      let f = 1; if (A && B) { const m = lv(a, b, .5), tg = sub(lv(sm(HI, .12), sm(HS, .12), .5), m), n = nrm(cross(sub(b, a), tg)); f = lerp(.58, 1, ss(-.25, .25, -dot(n, nrm(sub(CAM.p, m))))); }
+      const sm = (H, d = 0) => { let o = [0, 0, 0], ws = 0; for (let k = -6; k <= 6; k++) { const w = Math.exp(-k * k / 12); o = add(o, mul(atC(H, clamp(tau + d + k * .07, T0, t)), w)); ws += w; } return mul(o, 1 / ws); }; // 毯边走两条线的平滑轨迹，线跳的时候毯子不跟着跳
+      const a = sm(HIc), b = sm(HSc), A = proj(lv(a, b, .04)), B = proj(lv(b, a, .04));
+      let f = 1; if (A && B) { const m = lv(a, b, .5), tg = sub(lv(sm(HIc, .12), sm(HSc, .12), .5), m), n = nrm(cross(sub(b, a), tg)); f = lerp(.58, 1, ss(-.25, .25, -dot(n, nrm(sub(CAM.p, m))))); }
       let sh = 0; for (const bb of beats) { const c = t - (t - bb) * 7; sh += Math.exp(-(((tau - c) / .35) ** 2)) * Math.exp(-(t - bb) / .9); }
       S.push(A && B ? { A, B, tau, gw: ss(T0, T0 + .6, tau), f, sh: Math.min(1, sh), sync: ss(128, 132, tau) } : null);
       if (tau >= T1) break;
