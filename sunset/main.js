@@ -1904,9 +1904,10 @@ function render(t) {
   }
   // 双向奔赴：两条线各执一边，中间铺开一条红毯——丝绒的深红，边上压暗、中间起绒光；顺着走向用细纤维一缕缕画，不再一块块拼
   // 每一拍一道光泽从笔尖扫回去；心跳同步时两边亮起金边；两线开始盘旋就从中间收拢回两条线
-  if (t > 120.76 && t < 133.9) {
-    const RG = .04 + .96 * E(P(t, 120.86, 121.6)); // 先在中间闪光，再从中间向两头展开（卷筒和毯面一起）
-    const T0 = 120.76, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
+  if (t > 120 && t < 133.9) {
+    // 2:00 先是一道横光架在两条线中间跟着走，留下一条光带；2.8 秒里光慢慢褪下去、红毯慢慢显出来
+    const RG = 1, M = E(P(t, 120.35, 123.15)), LB = ss(120, 120.45, t) * (1 - ss(122.2, 123.4, t));
+    const T0 = 120, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
     const beats = []; for (let j = bs(beatT, t); j >= 0 && beatT[j] > T0 - .1; j--) if (beatT[j] < 132.6 && t - beatT[j] < 2.5) beats.push(beatT[j]);
     for (let tau = T0; ; tau = Math.min(T1, tau + 1 / 30)) {
       const sm = (H, d = 0) => { let o = [0, 0, 0], ws = 0; for (let k = -6; k <= 6; k++) { const w = Math.exp(-k * k / 12); o = add(o, mul(atC(H, clamp(tau + d + k * .07, T0, t)), w)); ws += w; } return mul(o, 1 / ws); }; // 毯边走两条线的平滑轨迹，线跳的时候毯子不跟着跳
@@ -1925,7 +1926,7 @@ function render(t) {
     // 一整条一笔铺下来：宽度方向分成很多条细绒，每条从头到尾是一个面，没有横向接缝
     const band = (f0, f1, i0 = 0, i1 = Q.length - 1) => { const sd = f0 + f1 < 1; ctx.beginPath(); let p = PT(Q[i0], f0, sd); ctx.moveTo(p[0], p[1]); for (let i = i0 + 1; i <= i1; i++) { p = PT(Q[i], f0, sd); ctx.lineTo(p[0], p[1]); } for (let i = i1; i >= i0; i--) { p = PT(Q[i], f1, sd); ctx.lineTo(p[0], p[1]); } ctx.closePath(); };
     const split = close > 0 ? [[0, .5], [.5, 1]] : [[0, 1]];
-    ctx.save(); ctx.lineJoin = 'round';
+    ctx.save(); ctx.lineJoin = 'round'; ctx.globalAlpha = M * M * (3 - 2 * M);
     const K = 22;
     for (let k = 0; k < K; k++) {
       const f0 = k / K, f1 = (k + 1) / K, f = (f0 + f1) / 2, e = Math.abs(f - .5) * 2, nap = 1 + .06 * (hash(k * 3.7) - .5);
@@ -1951,50 +1952,28 @@ function render(t) {
       ctx.strokeStyle = rgba(goldC, .9 * last.sync * (1 - close)); ctx.lineWidth = Math.max(1, Math.hypot(last.B[0] - last.A[0], last.B[1] - last.A[1]) * .025);
       ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const p of L) ctx.lineTo(p[0], p[1]); ctx.stroke();
     }
+    // 光带：还没化成红毯的部分，越靠前越亮
+    ctx.globalAlpha = 1;
+    if (M < .995) {
+      const pa = PT(Q[0], .5), pb = PT(Q[Q.length - 1], .5), g = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]), L0 = 1 - M;
+      g.addColorStop(0, rgba([255, 214, 160], .16 * L0)); g.addColorStop(.75, rgba([255, 226, 180], .34 * L0)); g.addColorStop(1, rgba([255, 240, 210], .55 * L0));
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; band(.04, .96); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.restore();
     }
-    // 卷轴：还没铺开的毯子卷成一卷，横在两支笔之间往前滚，滚过的地方摊平；越滚越细，最后收进笔尖。出场那一拍金光一闪
-    const ra0 = (1 - ss(132.1, 132.7, t)) * (1 - close) * ss(120.8, 121.15, t), ra = Math.min(1, ra0 * 3);
-    if (ra0 > .01 || (t > T0 && t < 121.5)) {
-      const SL = S.filter(Boolean), sl = SL[SL.length - 1], mid = tau => lv(atC(HIc, tau), atC(HSc, tau), .5), a3 = sl ? sl.a3 : atC(HIc, T1), b3 = sl ? sl.b3 : atC(HSc, T1), A3 = lv(lv(a3, b3, .5), lv(a3, b3, .04), RG), B3 = lv(lv(a3, b3, .5), lv(b3, a3, .04), RG); // 卷筒贴着毯子最前沿（和毯边用同一套平滑）
-      const ax = nrm(sub(B3, A3)), fw0 = sub(mid(T1), mid(T1 - .2)), fwp = nrm(sub(fw0, mul(ax, dot(fw0, ax))));
-      let n = cross(fwp, ax); if (n[1] < 0) n = mul(n, -1);
-      const pr = P(t, T0, 132.5), R = lerp(.36, .1, Math.sqrt(pr)) * (.15 + .85 * ra), ph = -2.8 * (t - T0) / ((.36 + R) / 2);
-      const ctr = E => add(E, mul(n, R));
-      const circ = (E, rr, phi) => add(ctr(E), add(mul(n, rr * Math.cos(phi)), mul(fwp, rr * Math.sin(phi))));
-      const ring = (E, rr) => { const o = []; for (let k = 0; k < 28; k++) { const q = proj(circ(E, rr, k / 28 * TAU)); if (q) o.push(q); } return o; };
-      const hull = P2 => { const p = P2.slice().sort((u, v) => u[0] - v[0] || u[1] - v[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
-        for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-        for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
-        return lo.slice(0, -1).concat(up.slice(0, -1)); };
-      const cap = (E, out) => { // 卷筒端面：一圈圈卷进去的螺纹
-        const e = ring(E, R); if (e.length < 3) return;
-        ctx.fillStyle = rgba(mixC(SHD, BASE, .55), ra); ctx.beginPath(); e.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = rgba(mixC(LITE, [255, 200, 190], .3), .75 * ra); ctx.lineWidth = 1; ctx.beginPath(); let on = false;
-        for (let k = 0; k <= 90; k++) { const u = k / 90, q = proj(circ(E, R * (1 - .82 * u), ph + u * 4.5 * TAU * out)); if (!q) continue; on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true; }
-        ctx.stroke();
-        ctx.strokeStyle = rgba(goldC, .9 * ra); ctx.lineWidth = 1.2; ctx.beginPath(); e.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
-      };
-      const visA = dot(mul(ax, -1), sub(CAM.p, A3)) > 0, near = visA ? A3 : B3, far = visA ? B3 : A3;
-      ctx.save(); ctx.lineJoin = 'round';
-      cap(far, visA ? -1 : 1);
-      const H = hull(ring(A3, R).concat(ring(B3, R)));
-      if (H.length > 2) {
-        const M = lv(A3, B3, .5), gt = proj(add(ctr(M), mul(n, R))), gb = proj(add(ctr(M), mul(n, -R)));
-        if (gt && gb) { const g = ctx.createLinearGradient(gt[0], gt[1], gb[0], gb[1]); g.addColorStop(0, rgba(LITE, ra)); g.addColorStop(.4, rgba(BASE, ra)); g.addColorStop(1, rgba(SHD, ra)); ctx.fillStyle = g; }
-        else ctx.fillStyle = rgba(BASE, ra);
-        ctx.beginPath(); H.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
-        // 卷筒上两道金边，只描朝向镜头的半圈
-        const cz = proj(ctr(M));
-        for (const f of [.07, .93]) { const E = lv(A3, B3, f); ctx.strokeStyle = rgba(goldC, .9 * ra); ctx.lineWidth = 1.3; ctx.beginPath(); let on = false;
-          for (let k = 0; k <= 40; k++) { const q = proj(circ(E, R * 1.01, k / 40 * TAU)); if (!q || (cz && q[2] > cz[2])) { on = false; continue; } on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true; } ctx.stroke(); }
+    // 横光：架在两支笔之间，跟着往前走
+    const SL = S.filter(Boolean), sl = SL[SL.length - 1];
+    if (LB > .01 && sl) {
+      const pA = proj(lv(sl.a3, sl.b3, .02)), pB = proj(lv(sl.b3, sl.a3, .02));
+      if (pA && pB) {
+        const w = clamp(.09 * FF / ((pA[2] + pB[2]) / 2), 2, 10);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        ctx.shadowColor = rgba(goldC, LB); ctx.shadowBlur = 22 * scale * dpr;
+        for (const [lw, c, al] of [[w * 3.2, goldC, .28], [w * 1.4, [255, 226, 170], .6], [w * .5, [255, 250, 236], .95]]) {
+          ctx.strokeStyle = rgba(c, al * LB); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(pA[0], pA[1]); ctx.lineTo(pB[0], pB[1]); ctx.stroke();
+        }
+        ctx.restore();
       }
-      cap(near, visA ? 1 : -1);
-      // 出场：金光一闪
-      const fl = Math.exp(-Math.max(0, t - T0) / .4), c0 = proj(ctr(lv(A3, B3, .5)));
-      if (c0 && fl > .02) { const r = clamp(3.2 * FF / c0[2], 30, 240), g = ctx.createRadialGradient(c0[0], c0[1], 0, c0[0], c0[1], r); g.addColorStop(0, rgba([255, 240, 200], .85 * fl)); g.addColorStop(.3, rgba(goldC, .4 * fl)); g.addColorStop(1, rgba(goldC, 0));
-        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(c0[0] - r, c0[1] - r, 2 * r, 2 * r); }
-      ctx.restore();
     }
   }
   // 空中光环
@@ -2331,17 +2310,17 @@ function drawLyrics(c, t, tc) {
     if (t >= a && t < b) { const k = P(t, a, b); c.fillStyle = rgba(SUN, .85 * alpha); c.beginPath(); c.arc(x0 + sz * .82, y0 + k * (s.length - 1) * sz * 1.3, 2.6, 0, TAU); c.fill(); }
   }
 }
-// 织浑天仪那一段：不放歌词，只写《上邪》，一拍出一列，加粗加大
-const SHANG = [179.35, 201.3], SHANG_C = [['山无棱', 0, 0], ['江水为竭', 0, 3.5], ['冬雷震震', 0, 8], ['夏雨雪', 1, 0], ['天地合', 1, 3.5], ['乃敢与君绝', 1, 7]];
+// 织浑天仪那一段：不放歌词，只写《上邪》，整首直接出，加粗加大
+const SHANG = [179.35, 201.3], SHANG_C = [['山无陵', 0, 0], ['江水为竭', 0, 3.5], ['冬雷震震', 0, 8], ['夏雨雪', 1, 0], ['天地合', 1, 3.5], ['乃敢与君绝', 1, 7]];
 function drawShang(c, t, tc) {
   if (t < SHANG[0] - .1 || t > SHANG[1] + .1) return;
   const x0 = 1750, y0 = 150, sz = 46, lh = 1.26, gap = 84, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
   c.save(); c.shadowColor = 'rgba(255,244,228,.95)'; c.shadowBlur = 12 * scale * dpr; tc = mixC(tc, [46, 28, 30], .62);
   SHANG_C.forEach(([str, col, k], j) => {
-    const t0 = j ? deepT[j] - .15 : SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
+    const t0 = SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
     vtext(c, str, x0 - col * gap, y0 + k * sz * lh + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, lh, 1.6);
   });
-  const a = ss(deepT[6] - .15, deepT[6] + .9, t) * out;
+  const a = ss(SHANG[0] + .3, SHANG[0] + 1.2, t) * out;
   c.fillStyle = rgba(SUN, a * .9); c.beginPath(); c.arc(x0, y0 - 52, 4, 0, TAU); c.fill();
   vtext(c, '《上邪》', x0 - 2 * gap + 14, y0 + 11.5 * sz * lh - 3 * 22 * 1.25, 22, tc, a, '700 ' + SERIF, 1.1);
   c.restore();

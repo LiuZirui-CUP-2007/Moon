@@ -91,17 +91,17 @@ function drawLyrics(c, t, tc) {
     if (t >= a && t < b) { const k = P(t, a, b); c.fillStyle = rgba(SUN, .85 * alpha); c.beginPath(); c.arc(x0 + sz * .82, y0 + k * (s.length - 1) * sz * 1.3, 2.6, 0, TAU); c.fill(); }
   }
 }
-// 织浑天仪那一段：不放歌词，只写《上邪》，一拍出一列，加粗加大
-const SHANG = [179.35, 201.3], SHANG_C = [['山无棱', 0, 0], ['江水为竭', 0, 3.5], ['冬雷震震', 0, 8], ['夏雨雪', 1, 0], ['天地合', 1, 3.5], ['乃敢与君绝', 1, 7]];
+// 织浑天仪那一段：不放歌词，只写《上邪》，整首直接出，加粗加大
+const SHANG = [179.35, 201.3], SHANG_C = [['山无陵', 0, 0], ['江水为竭', 0, 3.5], ['冬雷震震', 0, 8], ['夏雨雪', 1, 0], ['天地合', 1, 3.5], ['乃敢与君绝', 1, 7]];
 function drawShang(c, t, tc) {
   if (t < SHANG[0] - .1 || t > SHANG[1] + .1) return;
   const x0 = 1750, y0 = 150, sz = 46, lh = 1.26, gap = 84, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
   c.save(); c.shadowColor = 'rgba(255,244,228,.95)'; c.shadowBlur = 12 * scale * dpr; tc = mixC(tc, [46, 28, 30], .62);
   SHANG_C.forEach(([str, col, k], j) => {
-    const t0 = j ? deepT[j] - .15 : SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
+    const t0 = SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
     vtext(c, str, x0 - col * gap, y0 + k * sz * lh + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, lh, 1.6);
   });
-  const a = ss(deepT[6] - .15, deepT[6] + .9, t) * out;
+  const a = ss(SHANG[0] + .3, SHANG[0] + 1.2, t) * out;
   c.fillStyle = rgba(SUN, a * .9); c.beginPath(); c.arc(x0, y0 - 52, 4, 0, TAU); c.fill();
   vtext(c, '《上邪》', x0 - 2 * gap + 14, y0 + 11.5 * sz * lh - 3 * 22 * 1.25, 22, tc, a, '700 ' + SERIF, 1.1);
   c.restore();
