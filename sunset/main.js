@@ -332,14 +332,14 @@ function roseStem(s) {
   return stemAt(.7 + .3 * (s - .8) / .2);
 }
 // 线圈画出来两秒后就顺着线流进玫瑰：两点半起花苞先成形，边画边开，到 2:52 整朵开满
-const roseK = (t, tau) => tau < RS0 || tau > RS1 ? 0 : E(clamp((t - tau - 1.8) / 2.8));
+const roseK = (t, tau) => 0;
 // 婚礼物件（戒指、缠绕、浑天仪）整体缓慢旋转；鼓点时轻微胀缩
 function wedYaw(t) { const x = Math.max(0, t - 146); return .17 * (x - (1 - Math.exp(-x))) + .12 * Math.max(0, t - 179.7) ** 1.3 * .3; }
 { const a = .6785 * (1 - E(P(176.5, 172.3, 203))); HE1 = rotY([Math.cos(a), 0, Math.sin(a)], -wedYaw(176.5)); }
 function sW(t) {
   const h = wedHeads(t), az = t < 172.3 ? -.55 + .045 * (t - 145) : .6785 * (1 - E(P(t, 172.3, 203))), back = ss(172.3, 178, t), dist = lerp(15, 27, back) - 3 * ss(190, 201, t);
   const fs = ss(172.3, 177, t);
-  return st0({ ink: h.ink, sun: h.sun, cam: { p: add(WC, [dist * Math.sin(az), 2.6 + 6 * ss(151, 158, t) * (1 - back) + 5 * back - 2.5 * ss(195, 203, t), -dist * Math.cos(az)]), q: add(WC, [0, -.3 + 1.5 * back - 1.2 * ss(195, 203, t), 0]) }, so: { c: lv([NX, 5, WC[2] + 150], FILM_SUN, fs), r: lerp(8, 7, fs), o: .9 }, warm: .4, tl: 64, fog: lerp(200, 320, fs) });
+  return st0({ ink: h.ink, sun: h.sun, cam: { p: add(WC, [dist * Math.sin(az), 2.6 + 3 * ss(151, 158, t) * (1 - back) + 5 * back - 2.5 * ss(195, 203, t), -dist * Math.cos(az)]), q: add(WC, [0, -.3 + 1.5 * back - 1.2 * ss(195, 203, t), 0]) }, so: { c: lv([NX, 5, WC[2] + 150], FILM_SUN, fs), r: lerp(8, 7, fs), o: .9 }, warm: .4, tl: 64, fog: lerp(200, 320, fs) });
 }
 // Q/R 余生：黎明，两支笔回到海面，并肩向着落日前行，远山在两侧掠过
 const ZR0 = WC[2] + 14;
@@ -506,6 +506,18 @@ hb0.forEach(r => { if (r[1] && r[0] > 6 && r[0] < 35) { const p = at3(HI, r[0]);
 const midR = t => { const q = pairR(t); return lv(q.ink, q.sun, .5); };
 beatT.forEach((bt, i) => { if (bt > 203 && bt < 244) { const m = midR(bt); RIP.push({ t: bt, c: [m[0], 0, m[2]], R: 1.4, dur: 1.6, o: .3, n: 1, col: i % 2 ? 's' : 'i' }); } });
 const LANT_SEA = [], LANT_SKY = [], BIRDS = [];
+// 互相绕圈时带出的线上长出玫瑰：橙线每隔一小段开一朵，墨线上长叶
+const VINE = [];
+{
+  let k = 0;
+  for (let tau = 151.3; tau < 172.1; tau += .95, k++) {
+    const p = at3(HS, tau), o = Math.floor(tau * RATE) * 3, n = [NSN[o], NSN[o + 1], NSN[o + 2]], out = sub(p, WC);
+    const ax = nrm(dot(n, out) < 0 ? mul(n, -1) : n), tg = nrm(sub(at3(HS, tau + .02), at3(HS, tau - .02)));
+    VINE.push({ t: tau, p, ax, u: nrm(cross(ax, tg)), v: tg, s: .34 + .14 * hash(k * 3.1) + .1 * (k % 3 === 0), ph: hash(k * 7.7) * TAU, kind: 0 });
+    const tl = tau + .47, q = at3(HI, tl), oi = Math.floor(tl * RATE) * 3, ni = [NI[oi], NI[oi + 1], NI[oi + 2]], ti = nrm(sub(at3(HI, tl + .02), at3(HI, tl - .02)));
+    VINE.push({ t: tl, p: q, ax: nrm(ni), u: nrm(cross(ni, ti)), v: ti, s: .42 + .15 * hash(k * 5.3), ph: (k % 2 ? 1 : -1), kind: 1 });
+  }
+}
 beatT.forEach((bt, i) => {
   if (bt < 203.5 || bt > 243) return;
   const m = midR(bt), h1 = hash(i * 3.7 + 1), h2 = hash(i * 5.3 + 2), sd = h1 < .5 ? -1 : 1;
@@ -743,7 +755,6 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     }
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
     G.tau[n] = tau; G.P.set(w, n * 3); G.N.set(nv, n * 3);
-    if (tau > 144.9 && tau < 150.76) am *= 1 - .8 * ss(160, 168, t); // 戒指淡下去，让玫瑰成为主角
     const rk0 = roseK(t, tau); if (rk0 > 0 && rk0 < 1) am *= 1 - .9 * ss(0, .12, rk0) * (1 - ss(.7, .98, rk0));
     G.w[n] = RW * ribbonOn(tau) * ss(.12, 1.5, t - tau) * (1 - .35 * rk0); G.am[n] = am;
     n++;
@@ -1108,6 +1119,44 @@ function render(t) {
   pushRibbon(G_S, ribbonPal(...[0, 1, 2].map(i => mixC(PAL_SUN[i], PAL_SUNN[i], nk))));
   pushRibbon(G_I, ribbonPal(...[0, 1, 2].map(i => mixC(PAL_INK[i], PAL_INKN[i], nk))));
   flushRibbons();
+  // 线上的玫瑰与叶
+  if (t > 151.3 && t < 207) {
+    const fk = flyK(t), list = [];
+    const rose0 = mixC(PAL_SUN[0], PAL_SUNN[0], nk), rose1 = mixC(PAL_SUN[1], PAL_SUNN[1], nk), rose2 = mixC(PAL_SUN[2], PAL_SUNN[2], nk), leafC = mixC(PAL_INK[1], PAL_INKN[1], nk), leafD = mixC(PAL_INK[0], PAL_INKN[0], nk);
+    for (const V of VINE) {
+      const age = t - V.t; if (age < .05) continue;
+      const g = E(clamp((age - .05) / (V.kind ? .9 : 1.6))), wk = wedW(V.t), a = 1 - ss(.65, 1, fk) * wk; if (a < .02) continue;
+      const X = w => { let q = w; if (xf && wk > 0) q = lv(w, xf(w), wk); return proj(q); };
+      const L = (r, h, th) => add(V.p, add(mul(V.ax, h), add(mul(V.u, r * Math.cos(th)), mul(V.v, r * Math.sin(th)))));
+      if (V.kind === 0) {
+        const S = V.s * (.25 + .75 * g) * (1 + .05 * drums(t)), polys = [];
+        // 三层花瓣：外层张开、内层合拢；花心一卷
+        [[5, 1.0, .35 + 1.0 * g, rose2], [5, .78, .25 + .6 * g, rose1], [3, .55, .15 + .3 * g, rose0]].forEach(([n, Rr, op, col], li) => {
+          for (let j = 0; j < n; j++) {
+            const phi = V.ph + j * TAU / n + li * .6, w = PI / n * 1.15, pts = [X(L(0, 0, 0))];
+            for (let i = 0; i <= 8; i++) { const th = phi - w + 2 * w * i / 8, b = Math.sin(PI * i / 8), rr = S * Rr * (Math.sin(op) * (1 + .12 * b)), hh = S * Rr * Math.cos(op) * (1 + .08 * b); pts.push(X(L(rr, hh, th))); }
+            if (pts.some(q => !q)) continue;
+            polys.push({ z: pts[4][2] + li * -.01, pts, col, li });
+          }
+        });
+        polys.sort((x, y) => y.z - x.z);
+        for (const P0 of polys) {
+          ctx.beginPath(); P0.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
+          ctx.fillStyle = rgba(P0.col, .96 * a); ctx.fill(); ctx.strokeStyle = rgba(mixC(P0.col, rose0, .6), .9 * a); ctx.lineWidth = .8; ctx.stroke();
+        }
+        const bud = []; for (let i = 0; i <= 24; i++) { const th = V.ph + i / 24 * TAU * 1.6, r = S * .22 * (1 - i / 30); bud.push(X(L(r, S * .45, th))); }
+        if (bud.every(q => q)) { ctx.strokeStyle = rgba(rose0, a); ctx.lineWidth = Math.max(.8, 1.1 * g); ctx.beginPath(); bud.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); }
+      } else {
+        // 叶：沿线方向斜出的一片，中间一道叶脉
+        const S = V.s * g, d = add(mul(V.v, .55), mul(V.u, .8 * V.ph)), dn = nrm(add(d, mul(V.ax, .3))), side = nrm(cross(dn, V.ax));
+        const pts = []; for (let i = 0; i <= 12; i++) { const q = i / 12 * TAU, x = (1 - Math.cos(q)) / 2, y = Math.sin(q) * .32 * (1 - .3 * Math.cos(q)); pts.push(X(add(V.p, add(mul(dn, S * x), mul(side, S * y))))); }
+        if (pts.some(q => !q)) continue;
+        ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
+        ctx.fillStyle = rgba(leafC, .9 * a); ctx.fill(); ctx.strokeStyle = rgba(leafD, .9 * a); ctx.lineWidth = .7; ctx.stroke();
+        const m0 = pts[0], m1 = pts[6]; ctx.strokeStyle = rgba(mixC(leafC, LIGHT, .35), .7 * a); ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke();
+      }
+    }
+  }
   drawBeads(G_I, BEADS_I, tt, inkC, goldC); drawBeads(G_S, BEADS_S, tt, sunC, goldC);
   drawPulses(G_I, tt, goldC); drawPulses(G_S, tt, mixC(sunC, LIGHT, .5));
   // ===== 分段加料 =====
