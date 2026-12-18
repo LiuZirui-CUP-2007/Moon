@@ -506,6 +506,53 @@ hb0.forEach(r => { if (r[1] && r[0] > 6 && r[0] < 35) { const p = at3(HI, r[0]);
 const midR = t => { const q = pairR(t); return lv(q.ink, q.sun, .5); };
 beatT.forEach((bt, i) => { if (bt > 203 && bt < 244) { const m = midR(bt); RIP.push({ t: bt, c: [m[0], 0, m[2]], R: 1.4, dur: 1.6, o: .3, n: 1, col: i % 2 ? 's' : 'i' }); } });
 const LANT_SEA = [], LANT_SKY = [], BIRDS = [];
+let ROSE_SPR = null;
+// 玫瑰贴图：离屏画布手绘一朵三分之四视角的玫瑰（花苞 / 盛开两张），在场景里当作朝向镜头的贴片
+function mkRoseSprite(pal, open) {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const cx = N / 2, cy = N / 2 + 6, [dk, md, lt] = pal, col = (a, k) => `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${k})`;
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const petal = (x, y, rx, ry, rot, shade) => {
+    g.save(); g.translate(x, y); g.rotate(rot);
+    const gr = g.createRadialGradient(-rx * .35, 0, rx * .05, 0, 0, rx * 1.05);
+    gr.addColorStop(0, col(mix(dk, md, .35 + .3 * shade), 1)); gr.addColorStop(.65, col(mix(md, lt, .3 * shade), 1)); gr.addColorStop(1, col(mix(lt, [255, 240, 225], .25 * shade), 1));
+    g.beginPath(); g.moveTo(-rx, 0);
+    g.bezierCurveTo(-rx * .6, -ry * 1.1, rx * .75, -ry * 1.05, rx, -ry * .15);
+    g.quadraticCurveTo(rx * 1.08, 0, rx * .96, ry * .2);
+    g.bezierCurveTo(rx * .7, ry * 1.1, -rx * .6, ry * 1.05, -rx, 0); g.closePath();
+    g.fillStyle = gr; g.fill(); g.lineWidth = 2.2; g.strokeStyle = col(mix(dk, md, .2), .85); g.stroke();
+    g.beginPath(); g.moveTo(rx * .55, -ry * .75); g.quadraticCurveTo(rx * 1.02, -ry * .2, rx * .7, ry * .7); g.lineWidth = 3; g.strokeStyle = col(mix(lt, [255, 245, 230], .45), .55); g.stroke();
+    g.restore();
+  };
+  g.save(); g.shadowColor = 'rgba(40,20,20,.25)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
+  if (open) {
+    // 外层五瓣：先画后面的，再画前面的
+    const outer = []; for (let i = 0; i < 5; i++) { const a = -PI / 2 + i * TAU / 5 + .3; outer.push(a); }
+    outer.sort((a, b) => Math.sin(a) - Math.sin(b)).forEach(a => petal(cx + Math.cos(a) * 48, cy + Math.sin(a) * 36, 56, 46, a, .8 + .2 * Math.sin(a)));
+    g.restore(); g.save();
+    const mid = []; for (let i = 0; i < 5; i++) mid.push(-PI / 2 + i * TAU / 5 + .3 + PI / 5);
+    mid.sort((a, b) => Math.sin(a) - Math.sin(b)).forEach(a => petal(cx + Math.cos(a) * 28, cy + Math.sin(a) * 20 - 6, 40, 32, a, .45 + .2 * Math.sin(a)));
+    for (let i = 0; i < 3; i++) { const a = -PI / 2 + i * TAU / 3 + 1.0; petal(cx + Math.cos(a) * 16, cy + Math.sin(a) * 12 - 12, 28, 23, a, .3); }
+  }
+  g.restore();
+  // 花心：一只卷起的杯，几道月牙形的瓣缘，再一圈螺旋
+  const cupY = cy - (open ? 16 : 4), cr = open ? 26 : 44;
+  const gr = g.createRadialGradient(cx - 6, cupY - 8, 2, cx, cupY, cr * 1.2);
+  gr.addColorStop(0, col(mix(dk, [40, 10, 10], .25), 1)); gr.addColorStop(.6, col(md, 1)); gr.addColorStop(1, col(mix(md, lt, .5), 1));
+  g.beginPath();
+  if (open) g.ellipse(cx, cupY, cr, cr * .82, 0, 0, TAU);
+  else { g.moveTo(cx - cr, cupY - 6); g.bezierCurveTo(cx - cr * 1.05, cupY + cr * 1.3, cx + cr * 1.05, cupY + cr * 1.3, cx + cr, cupY - 6); g.bezierCurveTo(cx + cr * .6, cupY - cr * 1.25, cx - cr * .6, cupY - cr * 1.25, cx - cr, cupY - 6); }
+  g.fillStyle = gr; g.fill(); g.lineWidth = 2.2; g.strokeStyle = col(dk, .9); g.stroke();
+  g.lineCap = 'round';
+  const arcs = open ? [[0, 5, 22, .2, 2.9], [-5, 0, 16, 3.4, 6.0], [4, -3, 11, .6, 3.6], [-2, -5, 7, 3.6, 6.4]] : [[0, 10, 34, .25, 2.9], [-8, 0, 24, 3.4, 6.1], [6, -8, 15, .5, 3.5]];
+  arcs.forEach(([dx, dy, r, a0, a1], i) => { g.beginPath(); g.arc(cx + dx, cupY + dy, r, a0, a1); g.lineWidth = 3.2 - i * .5; g.strokeStyle = col(mix(dk, [30, 8, 8], .3), .9); g.stroke(); g.beginPath(); g.arc(cx + dx, cupY + dy + 2, r, a0 + .2, a1 - .2); g.lineWidth = 1.6; g.strokeStyle = col(mix(lt, [255, 240, 230], .4), .5); g.stroke(); });
+  g.beginPath(); for (let i = 0; i <= 40; i++) { const q = i / 40 * TAU * 1.4, r = (open ? 6 : 9) * (1 - i / 48); g.lineTo(cx + 2 + r * Math.cos(q), cupY - 4 + r * .8 * Math.sin(q)); } g.lineWidth = 2.4; g.strokeStyle = col([40, 10, 12], .85); g.stroke();
+  if (!open) { // 花萼
+    g.fillStyle = col([60, 70, 52], .9); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx, cupY + cr * .95); g.quadraticCurveTo(cx + s * cr * .9, cupY + cr * .7, cx + s * cr * 1.1, cupY + cr * .1); g.quadraticCurveTo(cx + s * cr * .4, cupY + cr * .6, cx, cupY + cr * .95); g.fill(); }
+  }
+  return c;
+}
+
 // 互相绕圈时带出的线上长出玫瑰：橙线每隔一小段开一朵，墨线上长叶
 const VINE = [];
 {
@@ -514,8 +561,6 @@ const VINE = [];
     const p = at3(HS, tau), o = Math.floor(tau * RATE) * 3, n = [NSN[o], NSN[o + 1], NSN[o + 2]], out = sub(p, WC);
     const ax = nrm(dot(n, out) < 0 ? mul(n, -1) : n), tg = nrm(sub(at3(HS, tau + .02), at3(HS, tau - .02)));
     VINE.push({ t: tau, p, ax, u: nrm(cross(ax, tg)), v: tg, s: .34 + .14 * hash(k * 3.1) + .1 * (k % 3 === 0), ph: hash(k * 7.7) * TAU, kind: 0 });
-    const tl = tau + .47, q = at3(HI, tl), oi = Math.floor(tl * RATE) * 3, ni = [NI[oi], NI[oi + 1], NI[oi + 2]], ti = nrm(sub(at3(HI, tl + .02), at3(HI, tl - .02)));
-    VINE.push({ t: tl, p: q, ax: nrm(ni), u: nrm(cross(ni, ti)), v: ti, s: .42 + .15 * hash(k * 5.3), ph: (k % 2 ? 1 : -1), kind: 1 });
   }
 }
 beatT.forEach((bt, i) => {
@@ -1119,43 +1164,29 @@ function render(t) {
   pushRibbon(G_S, ribbonPal(...[0, 1, 2].map(i => mixC(PAL_SUN[i], PAL_SUNN[i], nk))));
   pushRibbon(G_I, ribbonPal(...[0, 1, 2].map(i => mixC(PAL_INK[i], PAL_INKN[i], nk))));
   flushRibbons();
-  // 线上的玫瑰与叶
+  // 线上长出的小玫瑰：贴图，始终朝向镜头；先是花苞，一秒多开成盛开的样子
   if (t > 151.3 && t < 207) {
+    if (!ROSE_SPR) ROSE_SPR = { p: [mkRoseSprite(PAL_SUN, 0), mkRoseSprite(PAL_SUN, 1)], n: [mkRoseSprite(PAL_SUNN, 0), mkRoseSprite(PAL_SUNN, 1)] };
     const fk = flyK(t), list = [];
-    const rose0 = mixC(PAL_SUN[0], PAL_SUNN[0], nk), rose1 = mixC(PAL_SUN[1], PAL_SUNN[1], nk), rose2 = mixC(PAL_SUN[2], PAL_SUNN[2], nk), leafC = mixC(PAL_INK[1], PAL_INKN[1], nk), leafD = mixC(PAL_INK[0], PAL_INKN[0], nk);
     for (const V of VINE) {
       const age = t - V.t; if (age < .05) continue;
-      const g = E(clamp((age - .05) / (V.kind ? .9 : 1.6))), wk = wedW(V.t), a = 1 - ss(.65, 1, fk) * wk; if (a < .02) continue;
-      const X = w => { let q = w; if (xf && wk > 0) q = lv(w, xf(w), wk); return proj(q); };
-      const L = (r, h, th) => add(V.p, add(mul(V.ax, h), add(mul(V.u, r * Math.cos(th)), mul(V.v, r * Math.sin(th)))));
-      if (V.kind === 0) {
-        const S = V.s * (.25 + .75 * g) * (1 + .05 * drums(t)), polys = [];
-        // 三层花瓣：外层张开、内层合拢；花心一卷
-        [[5, 1.0, .35 + 1.0 * g, rose2], [5, .78, .25 + .6 * g, rose1], [3, .55, .15 + .3 * g, rose0]].forEach(([n, Rr, op, col], li) => {
-          for (let j = 0; j < n; j++) {
-            const phi = V.ph + j * TAU / n + li * .6, w = PI / n * 1.15, pts = [X(L(0, 0, 0))];
-            for (let i = 0; i <= 8; i++) { const th = phi - w + 2 * w * i / 8, b = Math.sin(PI * i / 8), rr = S * Rr * (Math.sin(op) * (1 + .12 * b)), hh = S * Rr * Math.cos(op) * (1 + .08 * b); pts.push(X(L(rr, hh, th))); }
-            if (pts.some(q => !q)) continue;
-            polys.push({ z: pts[4][2] + li * -.01, pts, col, li });
-          }
-        });
-        polys.sort((x, y) => y.z - x.z);
-        for (const P0 of polys) {
-          ctx.beginPath(); P0.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
-          ctx.fillStyle = rgba(P0.col, .96 * a); ctx.fill(); ctx.strokeStyle = rgba(mixC(P0.col, rose0, .6), .9 * a); ctx.lineWidth = .8; ctx.stroke();
-        }
-        const bud = []; for (let i = 0; i <= 24; i++) { const th = V.ph + i / 24 * TAU * 1.6, r = S * .22 * (1 - i / 30); bud.push(X(L(r, S * .45, th))); }
-        if (bud.every(q => q)) { ctx.strokeStyle = rgba(rose0, a); ctx.lineWidth = Math.max(.8, 1.1 * g); ctx.beginPath(); bud.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); }
-      } else {
-        // 叶：沿线方向斜出的一片，中间一道叶脉
-        const S = V.s * g, d = add(mul(V.v, .55), mul(V.u, .8 * V.ph)), dn = nrm(add(d, mul(V.ax, .3))), side = nrm(cross(dn, V.ax));
-        const pts = []; for (let i = 0; i <= 12; i++) { const q = i / 12 * TAU, x = (1 - Math.cos(q)) / 2, y = Math.sin(q) * .32 * (1 - .3 * Math.cos(q)); pts.push(X(add(V.p, add(mul(dn, S * x), mul(side, S * y))))); }
-        if (pts.some(q => !q)) continue;
-        ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
-        ctx.fillStyle = rgba(leafC, .9 * a); ctx.fill(); ctx.strokeStyle = rgba(leafD, .9 * a); ctx.lineWidth = .7; ctx.stroke();
-        const m0 = pts[0], m1 = pts[6]; ctx.strokeStyle = rgba(mixC(leafC, LIGHT, .35), .7 * a); ctx.beginPath(); ctx.moveTo(m0[0], m0[1]); ctx.lineTo(m1[0], m1[1]); ctx.stroke();
-      }
+      const wk = wedW(V.t), a = 1 - ss(.65, 1, fk) * wk; if (a < .02) continue;
+      let q = V.p; if (xf && wk > 0) q = lv(q, xf(q), wk);
+      const sp = proj(q); if (!sp) continue;
+      list.push([sp, V, E(clamp((age - .05) / 1.3)), a]);
     }
+    list.sort((x, y) => y[0][2] - x[0][2]);
+    for (const [sp, V, g, a] of list) {
+      const sz = clamp(FF * V.s * 1.5 / sp[2], 5, 70) * (.3 + .7 * g) * (1 + .06 * drums(t)), ob = ss(.25, .8, g);
+      ctx.save(); ctx.translate(sp[0], sp[1]); ctx.rotate((V.ph - PI) * .25);
+      for (const [set, w] of [[ROSE_SPR.p, 1 - nk], [ROSE_SPR.n, nk]]) {
+        if (w < .01) continue;
+        if (ob < 1) { ctx.globalAlpha = a * w * (1 - ob); ctx.drawImage(set[0], -sz / 2, -sz / 2, sz, sz); }
+        if (ob > 0) { ctx.globalAlpha = a * w * ob; ctx.drawImage(set[1], -sz / 2, -sz / 2, sz, sz); }
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   }
   drawBeads(G_I, BEADS_I, tt, inkC, goldC); drawBeads(G_S, BEADS_S, tt, sunC, goldC);
   drawPulses(G_I, tt, goldC); drawPulses(G_S, tt, mixC(sunC, LIGHT, .5));
