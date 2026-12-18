@@ -1149,10 +1149,25 @@ function bkSeg(wpx, a, x0, y0, x1, y1, idx) {
 }
 // 中心素线：绸带展开处变淡，只留一丝芯线
 let CORE_TAU = null, LAYER = null; // LAYER：浑天仪罩住戒指时按远近分三层画（后半球 / 戒指 / 前半球）
+// 两枚戒圈交扣：每一段圈线如果在屏幕上被另一枚更近的圈压着，就在那里断开一小截——谁在前谁在后一眼看得出来
+function ringCuts(G, O) {
+  G.cut = null; const cs = 12, grid = new Map(); let any = false;
+  for (let i = 0; i < O.n; i++) { if (!O.ok[i] || !isRingTau(O.tau[i]) || O.fa[i] < .05) continue; const o = i * 3, k = Math.floor(O.C[o] / cs) + ',' + Math.floor(O.C[o + 1] / cs); (grid.get(k) || grid.set(k, []).get(k)).push(o); any = true; }
+  if (!any) return;
+  const cut = new Uint8Array(G.n);
+  for (let i = 0; i < G.n; i++) {
+    if (!G.ok[i] || !isRingTau(G.tau[i])) continue;
+    const o = i * 3, x = G.C[o], y = G.C[o + 1], z = G.C[o + 2], gap = clamp(.34 * FF / z, 6, 22), cx = Math.floor(x / cs), cy = Math.floor(y / cs), rr = Math.ceil(gap / cs);
+    out: for (let a = -rr; a <= rr; a++) for (let b = -rr; b <= rr; b++) { const L = grid.get((cx + a) + ',' + (cy + b)); if (!L) continue;
+      for (const q of L) if (O.C[q + 2] < z - .08 && Math.hypot(O.C[q] - x, O.C[q + 1] - y) < gap) { cut[i] = 1; break out; } }
+  }
+  G.cut = cut;
+}
 function drawCore(G, colr, wW, minPx) {
   for (let i = 1; i < G.n; i++) {
     if (!G.ok[i] || !G.ok[i - 1]) continue;
     if (CORE_TAU && !isRingTau(G.tau[i])) continue;
+    if (G.cut && (G.cut[i] || G.cut[i - 1])) continue;
     const o = i * 3, p = o - 3;
     if (LAYER) { const ring = isRingTau(G.tau[i]), back = !ring && G.C[o + 2] > LAYER.z; if (LAYER.m === 'mid' ? !ring : LAYER.m === 'back' ? !back : (ring || back)) continue; } if (!onScreen(G.C[p], G.C[p + 1], G.C[o], G.C[o + 1])) continue;
     let wpx = wW * FF / G.C[o + 2], a = G.fa[i];
@@ -1546,6 +1561,7 @@ function render(t) {
   drawMirror(G_I, t, inkC, .22 * fade, st.fog, st.tl, false);
   drawMirror(G_S, t, sunC, .24 * fade, st.fog, st.tl, false);
   projectG(G_S, tt, st.tl, st.fog, fade); projectG(G_I, tt, st.tl, st.fog, fade);
+  G_S.cut = G_I.cut = null; if (t > 145.3 && t < 213) { ringCuts(G_S, G_I); ringCuts(G_I, G_S); }
   // 教堂的光束
   {
     const a = ss(58.6, 61, t) * (1 - ss(79.5, 81, t)) * Math.min(1, amp('合唱', t) * 2 + .25);
