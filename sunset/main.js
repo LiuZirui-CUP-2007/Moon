@@ -1860,7 +1860,7 @@ function render(t) {
       const a = sm(HIc), b = sm(HSc), A = proj(lv(a, b, .04)), B = proj(lv(b, a, .04));
       let f = 1; if (A && B) { const m = lv(a, b, .5), tg = sub(lv(sm(HIc, .12), sm(HSc, .12), .5), m), n = nrm(cross(sub(b, a), tg)); f = lerp(.58, 1, ss(-.25, .25, -dot(n, nrm(sub(CAM.p, m))))); }
       let sh = 0; for (const bb of beats) { const c = t - (t - bb) * 7; sh += Math.exp(-(((tau - c) / .35) ** 2)) * Math.exp(-(t - bb) / .9); }
-      S.push(A && B ? { A, B, tau, gw: 1, f, sh: Math.min(1, sh), sync: 1 } : null); // 一出来就是整幅、带金边
+      S.push(A && B ? { A, B, a3: a, b3: b, tau, gw: 1, f, sh: Math.min(1, sh), sync: 1 } : null); // 一出来就是整幅、带金边
       if (tau >= T1) break;
     }
     const fm = (f, sd) => close > 0 ? (sd ? f * (1 - close) : 1 - (1 - f) * (1 - close)) : f;
@@ -1899,6 +1899,49 @@ function render(t) {
       ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const p of L) ctx.lineTo(p[0], p[1]); ctx.stroke();
     }
     ctx.restore();
+    }
+    // 卷轴：还没铺开的毯子卷成一卷，横在两支笔之间往前滚，滚过的地方摊平；越滚越细，最后收进笔尖。出场那一拍金光一闪
+    const ra0 = (1 - ss(132.1, 132.7, t)) * (1 - close), ra = Math.min(1, ra0 * 3);
+    if (ra0 > .01) {
+      const SL = S.filter(Boolean), sl = SL[SL.length - 1], mid = tau => lv(atC(HIc, tau), atC(HSc, tau), .5), a3 = sl ? sl.a3 : atC(HIc, T1), b3 = sl ? sl.b3 : atC(HSc, T1), A3 = lv(a3, b3, .04), B3 = lv(b3, a3, .04); // 卷筒贴着毯子最前沿（和毯边用同一套平滑）
+      const ax = nrm(sub(B3, A3)), fw0 = sub(mid(T1), mid(T1 - .2)), fwp = nrm(sub(fw0, mul(ax, dot(fw0, ax))));
+      let n = cross(fwp, ax); if (n[1] < 0) n = mul(n, -1);
+      const pr = P(t, T0, 132.5), R = lerp(.36, .1, Math.sqrt(pr)) * (.15 + .85 * ra), ph = -2.8 * (t - T0) / ((.36 + R) / 2);
+      const ctr = E => add(E, mul(n, R));
+      const circ = (E, rr, phi) => add(ctr(E), add(mul(n, rr * Math.cos(phi)), mul(fwp, rr * Math.sin(phi))));
+      const ring = (E, rr) => { const o = []; for (let k = 0; k < 28; k++) { const q = proj(circ(E, rr, k / 28 * TAU)); if (q) o.push(q); } return o; };
+      const hull = P2 => { const p = P2.slice().sort((u, v) => u[0] - v[0] || u[1] - v[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+        for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+        for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+        return lo.slice(0, -1).concat(up.slice(0, -1)); };
+      const cap = (E, out) => { // 卷筒端面：一圈圈卷进去的螺纹
+        const e = ring(E, R); if (e.length < 3) return;
+        ctx.fillStyle = rgba(mixC(SHD, BASE, .55), ra); ctx.beginPath(); e.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = rgba(mixC(LITE, [255, 200, 190], .3), .75 * ra); ctx.lineWidth = 1; ctx.beginPath(); let on = false;
+        for (let k = 0; k <= 90; k++) { const u = k / 90, q = proj(circ(E, R * (1 - .82 * u), ph + u * 4.5 * TAU * out)); if (!q) continue; on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true; }
+        ctx.stroke();
+        ctx.strokeStyle = rgba(goldC, .9 * ra); ctx.lineWidth = 1.2; ctx.beginPath(); e.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
+      };
+      const visA = dot(mul(ax, -1), sub(CAM.p, A3)) > 0, near = visA ? A3 : B3, far = visA ? B3 : A3;
+      ctx.save(); ctx.lineJoin = 'round';
+      cap(far, visA ? -1 : 1);
+      const H = hull(ring(A3, R).concat(ring(B3, R)));
+      if (H.length > 2) {
+        const M = lv(A3, B3, .5), gt = proj(add(ctr(M), mul(n, R))), gb = proj(add(ctr(M), mul(n, -R)));
+        if (gt && gb) { const g = ctx.createLinearGradient(gt[0], gt[1], gb[0], gb[1]); g.addColorStop(0, rgba(LITE, ra)); g.addColorStop(.4, rgba(BASE, ra)); g.addColorStop(1, rgba(SHD, ra)); ctx.fillStyle = g; }
+        else ctx.fillStyle = rgba(BASE, ra);
+        ctx.beginPath(); H.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fill();
+        // 卷筒上两道金边，只描朝向镜头的半圈
+        const cz = proj(ctr(M));
+        for (const f of [.07, .93]) { const E = lv(A3, B3, f); ctx.strokeStyle = rgba(goldC, .9 * ra); ctx.lineWidth = 1.3; ctx.beginPath(); let on = false;
+          for (let k = 0; k <= 40; k++) { const q = proj(circ(E, R * 1.01, k / 40 * TAU)); if (!q || (cz && q[2] > cz[2])) { on = false; continue; } on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true; } ctx.stroke(); }
+      }
+      cap(near, visA ? 1 : -1);
+      // 出场：金光一闪
+      const fl = Math.exp(-Math.max(0, t - T0) / .4), c0 = proj(ctr(lv(A3, B3, .5)));
+      if (c0 && fl > .02) { const r = clamp(3.2 * FF / c0[2], 30, 240), g = ctx.createRadialGradient(c0[0], c0[1], 0, c0[0], c0[1], r); g.addColorStop(0, rgba([255, 240, 200], .85 * fl)); g.addColorStop(.3, rgba(goldC, .4 * fl)); g.addColorStop(1, rgba(goldC, 0));
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(c0[0] - r, c0[1] - r, 2 * r, 2 * r); }
+      ctx.restore();
     }
   }
   // 空中光环
