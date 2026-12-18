@@ -1436,6 +1436,37 @@ function horizonPts() {
   for (let i = -40; i <= 40; i++) { const a = yaw + i * .05, d = [Math.sin(a), 0, Math.cos(a)]; const s = projDir(d); if (s) pts.push(s); }
   return pts;
 }
+// 海平线远处的连绵群山：画在无穷远（只按方向取），三层由远到近、由淡到浓，山脚化进海雾；
+// 太阳所在的方位压出一道山口，日轮永远不被挡住，只让光晕漫过山脊
+const MTN = [{ h: .056, a: .5, s: 1.3 }, { h: .04, a: .72, s: 2.1 }, { h: .025, a: 1, s: 3.4 }];
+function mtnH(az, L) {
+  const m = MTN[L]; let y = 0, f = 2.3 * m.s, am = 1, ws = 0;
+  for (let o = 0; o < 5; o++) { y += am * (1 - Math.abs(Math.sin(az * f + hash(L * 11 + o * 3.7) * 40))); ws += am; f *= 2.03; am *= .48; }
+  y /= ws; const big = .55 + .45 * Math.sin(az * 1.7 * m.s + L * 2.1) * Math.sin(az * .9 + L);
+  return m.h * clamp(y * y * 1.6 * big + .08);
+}
+function drawMountains(t, so, film, nk, NG) {
+  const yaw = Math.atan2(CAM.f[0], CAM.f[2]), sd = sub(so.c, CAM.p), sAz = Math.atan2(sd[0], sd[2]), sDist = Math.hypot(sd[0], sd[2]);
+  const sEl = Math.atan2(sd[1], sDist), sR = so.r * (so.d || 1) / Math.hypot(sDist, sd[1]), vw = 1 - ss(sR * 2, sR * 4 + .06, sEl);
+  const paper = 1 - film, ink = [58, 54, 60], dusk = mixC([92, 62, 86], [22, 20, 42], NG);
+  for (let L = 0; L < 3; L++) {
+    const top = [], hz = [];
+    for (let i = -70; i <= 70; i++) {
+      const az = yaw + i * .03; let da = Math.abs(az - sAz); da = Math.min(da % TAU, TAU - da % TAU);
+      const e = mtnH(az, L) * (1 - vw * (1 - ss(sR * 1.25, sR * 2.6 + .015, da)));
+      const q = projDir([Math.sin(az), Math.tan(e), Math.cos(az)]), h = projDir([Math.sin(az), 0, Math.cos(az)]);
+      if (q && h) { top.push(q); hz.push(h); }
+    }
+    if (top.length < 2) continue;
+    let ymin = 1e9, yh = 0; for (const q of top) ymin = Math.min(ymin, q[1]); for (const q of hz) yh = Math.max(yh, q[1]);
+    if (yh - ymin < 1) continue;
+    const a = MTN[L].a, c = mixC(ink, dusk, film), al = (paper * .22 + film * .55) * a;
+    const g = ctx.createLinearGradient(0, ymin, 0, yh); g.addColorStop(0, rgba(c, al)); g.addColorStop(.6, rgba(c, al * .75)); g.addColorStop(1, rgba(c, al * .25));
+    ctx.fillStyle = g; ctx.beginPath(); top.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); for (let i = hz.length - 1; i >= 0; i--) ctx.lineTo(hz[i][0], hz[i][1] + 1); ctx.closePath(); ctx.fill();
+    // 山脊一笔淡墨勾线（远的更淡）
+    ctx.strokeStyle = rgba(c, al * (paper ? 1.1 : .8)); ctx.lineWidth = .7; ctx.beginPath(); top.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
+  }
+}
 function render(t) {
   t = clamp(t, 0, DUR + 30); const tt = Math.min(t, DUR);
   const st = stateAt(tt), nk = st.night;
@@ -1484,6 +1515,7 @@ function render(t) {
       ctx.globalAlpha = 1;
     }
   }
+  drawMountains(t, st.so, film, nk, NG);
   // 太阳：光晕、日轮（被海面遮住下半）、海面上的光路
   const so = st.so, sc = proj(so.c);
   const so2 = 1 - film;
