@@ -418,19 +418,21 @@ function sT(t) {
 }
 // U 终章：两条线在海面相遇、打一个结；镜头缓缓退远
 const KP = add(inkT(271.08), [1.6, .25, 4.2]);
+// 终章：镜头定住；两条线汇成一个结，彼此绕着，一路向远处的夜空走去，越走越小，最后成了天上的一颗星
+const END_D = nrm([.62, .24, 1]), END_E1 = nrm(cross(END_D, [0, 1, 0])), END_E2 = cross(END_E1, END_D);
+const END_CAM = (() => { const p = add(KP, [-3.5, 1.4, -6.5]); return { p, q: add(p, mul(nrm(add(mul(nrm(sub(KP, p)), 1.5), END_D)), 10)) }; })();
+const endS = t => Math.max(0, t - 273.4);
+const endC = t => { const s = endS(t); return add(KP, mul(END_D, 1.1 * (Math.exp(1.2 * s) - 1) + .6 * s)); };
 function sU(t) {
   const so = sunObjT(t), k = E(P(t, 271.08, 273.4));
   let ink = lv(inkT(271.08 + (t - 271.08) * .5), KP, k);
   let sun = lv(sunT(271.08 + (t - 271.08) * .5), KP, k); // 橙线从墨线身旁直接汇过去打结，不再从太阳上落下
   if (t > 273.4) {
-    const s = t - 273.4, w = TAU / 1.25 * s * (1 - .35 * P(s, 0, 2.4)), r = .5 * (1 - ss(1.6, 2.6, s) * .4);
-    ink = add(KP, [r * Math.cos(w + PI), .25 * Math.sin(w), r * Math.sin(w + PI)]);
-    sun = add(KP, [r * Math.cos(w), -.25 * Math.sin(w), r * Math.sin(w)]);
+    const s = endS(t), w = TAU / 1.5 * s, r = .38 * ss(0, .5, s), c = endC(t), o = v => add(c, add(mul(END_E1, v[0]), mul(END_E2, v[1])));
+    ink = o([r * Math.cos(w + PI), r * Math.sin(w + PI)]); sun = o([r * Math.cos(w), r * Math.sin(w)]);
   }
-  const b = E(P(t, 273.8, 277.76));
-  return st0({ ink, sun, cam: { p: add(KP, [-3.5 - 4 * b, 1.4 + 2.2 * b, -6.5 - 6 * b]), q: add(lv(KP, so.c, .25 + .1 * b), [0, .3, 0]) }, so, warm: .9, tl: 40 });
+  return st0({ ink, sun, cam: END_CAM, so, warm: .9, tl: 40 });
 }
-
 const SECT = [
   [0, 0, sA], [6.45, 1.2, sB], [23.212, 1.4, sC], [35.042, .3, sD], [46.471, 1.0, sE],
   [57.899, .72, sF], [80.05, .9, sG], [84.336, .3, sH], [105.86, .4, sI], [108.76, .5, sJ],
@@ -844,7 +846,8 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
       const rk = roseK(t, tau); if (rk > 0) { const s = (tau - RS0) / (RS1 - RS0); w = lv(w, A === HS ? roseBloom(s) : roseStem(s), rk); }
       const k = wedW(tau); if (k > 0) { const a = xf(w), b = xf(add(w, nv)); w = lv(w, a, k); nv = lv(nv, sub(b, a), k); am *= 1 - .7 * ss(.25, 1, flyK(t)) * k; }
     }
-    if (tau > 201.2 && tau < 203.2) am *= ss(202.8, 203.3, tau); // 离开浑天仪到落回海面这一段不画：两支笔从海面重新出发
+    if (tau > 201.2 && tau < 203.2) am *= ss(202.8, 203.3, tau);
+    if (t > 273.4) am *= tau > 273.4 ? Math.exp(-(t - tau) / 1.1) : 1 - ss(273.8, 275.6, t); // 终章：海面上的旧线淡去，只剩两颗光点拖着短尾走远 // 离开浑天仪到落回海面这一段不画：两支笔从海面重新出发
     if (att) { const e = attEnd(tau); if (e) { const c1 = at3(SCN, Math.min(t, e)), c0 = at3(SCN, tau); w = [w[0] + c1[0] - c0[0], w[1] + c1[1] - c0[1], w[2] + c1[2] - c0[2]]; } }
     // 开头绕日：远处太阳按地平线（视线高度）裁切，橙线圈沉到地平线以下的那一截同样看不见
     if (A === HS && tau < 35.1 && CAM) { const k = horizonK(w); if (k < 1) am *= k; }
@@ -1640,6 +1643,20 @@ function render(t) {
     const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); g.addColorStop(0, rgba([150, 150, 156], .9)); g.addColorStop(1, rgba([200, 200, 206], .1));
     ctx.strokeStyle = g; ctx.lineWidth = Math.max(.8, Math.min(3, .028 * FF / a[2])); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
     ctx.fillStyle = rgba(colr, .95); ctx.beginPath(); ctx.arc(a[0], a[1], Math.max(1.2, Math.min(4, .03 * FF / a[2])), 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  // 终章：两颗光点走远之后在天上合成一颗星
+  if (t > 275) {
+    const q = proj(endC(t)), sk = ss(275.2, 276.5, t);
+    if (q && sk > .01) {
+      const tw = 1 + .12 * Math.sin(t * 7), r = 26 * (.4 + .6 * sk) * tw;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * .7); g.addColorStop(0, rgba([255, 250, 240], .95 * sk)); g.addColorStop(.2, rgba([255, 214, 190], .45 * sk)); g.addColorStop(1, rgba([255, 200, 180], 0));
+      ctx.fillStyle = g; ctx.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r);
+      ctx.strokeStyle = rgba([255, 246, 236], .9 * sk); ctx.shadowColor = '#fff'; ctx.shadowBlur = 8 * scale * dpr; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(q[0] - r, q[1]); ctx.lineTo(q[0] + r, q[1]); ctx.moveTo(q[0], q[1] - r * 1.25); ctx.lineTo(q[0], q[1] + r * 1.25); ctx.stroke();
+      ctx.lineWidth = .7; const d = r * .32; ctx.beginPath(); ctx.moveTo(q[0] - d, q[1] - d); ctx.lineTo(q[0] + d, q[1] + d); ctx.moveTo(q[0] + d, q[1] - d); ctx.lineTo(q[0] - d, q[1] + d); ctx.stroke();
+      ctx.restore();
+    }
   }
   ctx.restore();
   let fl = 0; for (const [ft, fa] of FLASH) { const d = t - ft; if (d >= 0 && d < 3) fl += fa * Math.exp(-d / .4); }
