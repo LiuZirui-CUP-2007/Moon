@@ -138,7 +138,7 @@ resize();
 let fpsN = 0, fpsS = 0, fpsLast = 0, fpsBad = 0;
 function frame(ts) {
   // 掉帧监测：播放中每 90 帧看一次平均帧间隔，连续两次低于约 50 帧就自动降一档画质
-  if (playing && fpsLast && ts - fpsLast < 250) { fpsS += ts - fpsLast; if (++fpsN >= 90) { const avg = fpsS / fpsN; fpsBad = avg > 20 ? fpsBad + 1 : 0; if (fpsBad >= 2 && qualityDown()) { fpsBad = 0; say('画质已自动调低一档'); } fpsN = fpsS = 0; } }
+  if (playing && fpsLast && ts - fpsLast < 250) { fpsS += ts - fpsLast; if (++fpsN >= 90) { const avg = fpsS / fpsN; fpsBad = avg > 20 ? fpsBad + 1 : 0; if (fpsBad >= 2 && qualityDown()) fpsBad = 0; fpsN = fpsS = 0; } }
   fpsLast = ts;
   const t = now();
   if (t !== lastT || playing) { render(t); lastT = t; }
