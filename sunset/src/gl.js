@@ -150,6 +150,6 @@ void main(){
       gl.uniform2f(U.uSunS, q ? q[0] : -1e4, q ? q[1] : -1e4); gl.uniform1f(U.uSunV, v);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    resize(cw, ch) { gdpr = Math.min(dpr, 1.5); glc.width = Math.round(cw * gdpr); glc.height = Math.round(ch * gdpr); on = true; }
+    resize(cw, ch) { gdpr = Math.min(window.devicePixelRatio || 1, QL[QLV][1]); glc.width = Math.round(cw * gdpr); glc.height = Math.round(ch * gdpr); on = true; }
   };
 })();

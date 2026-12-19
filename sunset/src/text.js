@@ -96,7 +96,7 @@ const SHANG = [179.35, 201.3], SHANG_C = [['山无陵', 0, 0], ['江水为竭', 
 function drawShang(c, t, tc) {
   if (t < SHANG[0] - .1 || t > SHANG[1] + .1) return;
   const x0 = 1750, y0 = 150, sz = 46, lh = 1.26, gap = 84, out = 1 - ss(SHANG[1] - 1, SHANG[1], t);
-  c.save(); c.shadowColor = 'rgba(255,230,186,.95)'; c.shadowBlur = 11 * scale * dpr; tc = [118, 20, 30]; // 胭脂红墨，外面一圈暖金的光
+  c.save(); tc = [118, 20, 30]; // 胭脂红墨，外面一圈暖金的光（光晕由 shadowGroup 垫在下面）
   SHANG_C.forEach(([str, col, k], j) => {
     const t0 = SHANG[0], a = ss(t0, t0 + .9, t) * out; if (a < .01) return;
     vtext(c, str, x0 - col * gap, y0 + k * sz * lh + (1 - E(P(t, t0, t0 + .9))) * 14, sz, tc, a * .96, '900 ' + SERIF, lh, 1.6);
@@ -111,11 +111,11 @@ function drawTitle(c, a, nt = 0) {
 }
 function drawText(c, t, st) {
   const tc = mixC([58, 52, 48], [250, 242, 230], st.night);
-  c.save(); if (st.night > .01) { c.shadowColor = `rgba(46,22,30,${.6 * st.night})`; c.shadowBlur = 7 * scale * dpr; }
-  if (LYR.length) { drawLyrics(c, t, tc); drawPoems(c, t, tc, POEM_GAPS); }
-  else drawPoems(c, t, tc, TEXT);
-  drawShang(c, t, tc);
-  c.restore();
+  shadowGroup(`rgba(46,22,30,${.6 * st.night})`, st.night > .01 ? 7 * scale * dpr : 0, () => { const c = ctx; c.save(); // 夜里字下面压一层暗影
+    if (LYR.length) { drawLyrics(c, t, tc); drawPoems(c, t, tc, POEM_GAPS); }
+    else drawPoems(c, t, tc, TEXT);
+    c.restore(); });
+  if (t > SHANG[0] - .1 && t < SHANG[1] + .1) shadowGroup('rgba(255,230,186,.95)', 11 * scale * dpr, () => drawShang(ctx, t, tc));
   const ta = (1 - ss(5.2, 6.3, t)) * ss(.4, 1.6, t);
   if (ta > .01) drawTitle(c, ta);
   const fa = ss(273.2, 276, t);

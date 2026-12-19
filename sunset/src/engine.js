@@ -756,9 +756,29 @@ RIP.sort((a, b) => a.t - b.t); RIPt.length = 0; RIP.forEach(r => RIPt.push(r.t))
 
 //@ASSETS
 // ---------- 渲染 ----------
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const cv = document.getElementById('cv'); let ctx = cv.getContext('2d');
 let scale = 1, ox = 0, oy = 0, dpr = 1, paper, night, CLOUD = [];
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+// ---------- 发光：代替 canvas 的 shadowBlur ----------
+// shadowBlur 每一笔都在全分辨率上做一次高斯模糊，一帧上百笔就把显卡拖垮了。
+// 这里把一组笔画先画到 1/4（或 1/2）分辨率的缓冲里，染成阴影色、整体模糊一次，再垫到主画布下面，然后照常画原笔画。
+const GLB = {}, HAS_FILTER = (() => { try { const c = mkCanvas(1, 1).getContext('2d'); c.filter = 'blur(2px)'; return c.filter === 'blur(2px)'; } catch (e) { return false; } })();
+let GLT = null; // 不支持 canvas filter 的浏览器（旧 Safari）：缩小再放大来模糊
+function glowBufs(q) { const w = Math.max(1, Math.ceil(cv.width * q)), h = Math.max(1, Math.ceil(cv.height * q)); let b = GLB[q]; if (!b || b[0].width !== w || b[0].height !== h) b = GLB[q] = [mkCanvas(w, h), mkCanvas(w, h)]; return b; }
+function shadowGroup(color, blur, fn) {
+  if (!(blur > .5)) { fn(); return; }
+  const main = ctx, T = main.getTransform(), q = blur > 14 ? .25 : .5, [B, B2] = glowBufs(q), bc = B.getContext('2d'), c2 = B2.getContext('2d');
+  bc.setTransform(1, 0, 0, 1, 0, 0); bc.globalCompositeOperation = 'source-over'; bc.globalAlpha = 1; bc.shadowBlur = 0; bc.filter = 'none'; bc.clearRect(0, 0, B.width, B.height);
+  bc.setTransform(T.a * q, T.b * q, T.c * q, T.d * q, T.e * q, T.f * q);
+  bc.lineCap = main.lineCap; bc.lineJoin = main.lineJoin;
+  ctx = bc; try { fn(); } finally { ctx = main; }
+  bc.setTransform(1, 0, 0, 1, 0, 0); bc.globalAlpha = 1; bc.shadowBlur = 0; bc.globalCompositeOperation = 'source-in'; bc.fillStyle = color; bc.fillRect(0, 0, B.width, B.height); bc.globalCompositeOperation = 'source-over';
+  c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'source-over'; c2.globalAlpha = 1; c2.clearRect(0, 0, B2.width, B2.height); if (HAS_FILTER) { c2.filter = `blur(${(blur * q / 2).toFixed(2)}px)`; c2.drawImage(B, 0, 0); c2.filter = 'none'; }
+  else { const f = clamp(1.6 / (blur * q / 2), .06, 1), tw = Math.max(1, Math.round(B.width * f)), th = Math.max(1, Math.round(B.height * f)); if (!GLT || GLT.width !== tw || GLT.height !== th) GLT = mkCanvas(tw, th); const tc = GLT.getContext('2d'); tc.clearRect(0, 0, tw, th); tc.imageSmoothingQuality = 'high'; tc.drawImage(B, 0, 0, tw, th); c2.imageSmoothingQuality = 'high'; c2.drawImage(GLT, 0, 0, B2.width, B2.height); }
+  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.shadowBlur = 0; main.imageSmoothingEnabled = true; main.drawImage(B2, 0, 0, cv.width, cv.height); main.restore();
+  const sb = main.shadowBlur; main.shadowBlur = 0; fn(); main.shadowBlur = sb;
+}
 function buildTextures() {
   const pw = Math.round(W * scale * dpr), ph = Math.round(H * scale * dpr);
   paper = mkCanvas(pw, ph); const p = paper.getContext('2d');
@@ -794,8 +814,11 @@ function buildTextures() {
   for (let i = 0; i < 9; i++) { const gx = rnd() * pw, gy = rnd() * ph * .7, gg = n.createRadialGradient(gx, gy, 0, gx, gy, pw * (.15 + rnd() * .25)); gg.addColorStop(0, 'rgba(120,130,180,.08)'); gg.addColorStop(1, 'rgba(120,130,180,0)'); n.fillStyle = gg; n.fillRect(0, 0, pw, ph); }
   const v2 = n.createRadialGradient(pw / 2, ph * .45, pw * .2, pw / 2, ph / 2, pw * .75); v2.addColorStop(0, 'rgba(0,0,0,0)'); v2.addColorStop(1, 'rgba(0,0,0,.45)'); n.fillStyle = v2; n.fillRect(0, 0, pw, ph);
 }
+// 画质档位：播放时如果连续掉帧，自动降一档（先降 WebGL 天空海面的分辨率，再降线条画布）
+let QLV = 0; const QL = [[1, 1.25], [1, 1], [.8, .9], [.68, .8]];
+function qualityDown() { if (QLV >= QL.length - 1) return false; QLV++; resize(); return true; }
 function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  dpr = Math.min(window.devicePixelRatio || 1, 2) * QL[QLV][0];
   const cw = innerWidth, ch = innerHeight;
   cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
   scale = Math.min(cw / W, ch / H); ox = (cw - W * scale) / 2; oy = (ch - H * scale) / 2;
@@ -993,12 +1016,12 @@ function drawDiamond(t, xf, nk, film) {
   const gk = Math.min(1.08, EO(clamp(d / .45)) * 1.08) - .08 * ss(.45, .8, d), M = p => { const v = add(DIA.base, mul(sub(p, DIA.base), gk)); return xf ? xf(v) : v; };
   const col = mixC([62, 72, 104], [236, 244, 255], film);
   ctx.save(); ctx.lineCap = 'round';
-  if (film > .05) { ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = rgba([200, 225, 255], .9 * film); ctx.shadowBlur = 10 * scale * dpr; }
-  for (const [p, q, w] of DIA.L) {
+  if (film > .05) ctx.globalCompositeOperation = 'lighter';
+  shadowGroup(rgba([200, 225, 255], .9 * film), film > .05 ? 10 * scale * dpr : 0, () => { for (const [p, q, w] of DIA.L) {
     const A = proj(M(p)), B = proj(M(q)); if (!A || !B) continue;
     ctx.strokeStyle = rgba(col, .9 * w * a0); ctx.lineWidth = clamp(.022 * FF / A[2], .7, 2.4) * (w > .9 ? 1.2 : 1);
     ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
-  }
+  } });
   ctx.restore();
   // 四芒星：长出来那一下最亮，之后每个小节的重拍闪一下
   let sp = 1.6 * Math.exp(-d / .5);
@@ -1086,8 +1109,8 @@ for (const t of beatT) {
 const PULSEt = PULSE.map(p => p[0]);
 function gIndex(G, tau) { const x = (tau - G.tau[0]) * RATE; if (x < 0 || x > G.n - 1) return -1; return Math.round(x); }
 function drawPulses(G, t, colr) {
-  const i1 = bs(PULSEt, t);
-  ctx.save(); ctx.shadowColor = rgba(colr, .9); ctx.shadowBlur = 10 * scale * dpr;
+  const i1 = bs(PULSEt, t); if (i1 < 0 || t - PULSE[i1][0] > 1.6) return;
+  ctx.save(); shadowGroup(rgba(colr, .9), 10 * scale * dpr, () => {
   for (let j = i1; j >= 0 && j > i1 - 6; j--) {
     const [tb, am] = PULSE[j], d = t - tb; if (d > 1.6) break;
     const tp = tb - 3.2 * d, k = gIndex(G, tp); if (k < 2 || !G.ok[k]) continue;
@@ -1098,6 +1121,7 @@ function drawPulses(G, t, colr) {
     ctx.strokeStyle = rgba(colr, a * .8); ctx.lineWidth = Math.max(1.4, .05 * FF / G.C[k * 3 + 2]); ctx.stroke();
     ctx.fillStyle = rgba(LIGHT, a); ctx.beginPath(); ctx.arc(G.C[k * 3], G.C[k * 3 + 1], Math.max(1.6, Math.min(5, .06 * FF / G.C[k * 3 + 2])), 0, TAU); ctx.fill();
   }
+  });
   ctx.restore();
 }
 // 串在线上的音符珠子：音符响起时笔尖在哪里，就在那里留一颗珠子，响时一亮
@@ -1367,16 +1391,16 @@ function render(t) {
   if (film > .02) {
     const GS = [255, 132, 96], GI = mixC([150, 200, 255], [236, 242, 255], NG);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = .5 * film; ctx.shadowBlur = 16 * scale * dpr;
-    ctx.shadowColor = rgba(GS, 1); drawCore(G_S, GS, .11, 5);
-    ctx.shadowColor = rgba(GI, 1); drawCore(G_I, GI, .1, 4.5);
-    ctx.shadowBlur = 0; ctx.globalAlpha = .55 * film; drawCore(G_S, mixC(GS, LIGHT, .5), .04, 2.2); drawCore(G_I, mixC(GI, LIGHT, .5), .035, 2);
+    ctx.globalAlpha = .5 * film;
+    shadowGroup(rgba(GS, 1), 16 * scale * dpr, () => drawCore(G_S, GS, .11, 5));
+    shadowGroup(rgba(GI, 1), 16 * scale * dpr, () => drawCore(G_I, GI, .1, 4.5));
+    ctx.globalAlpha = .55 * film; drawCore(G_S, mixC(GS, LIGHT, .5), .04, 2.2); drawCore(G_I, mixC(GI, LIGHT, .5), .035, 2);
     // 两枚交扣的素圈：缠绕的线圈淡去后，它们亮起来
     const rg = film * ss(176, 180, t) * wedEnd(t) * (.85 + .15 * drums(t));
     if (rg > .01) {
-      CORE_TAU = true; ctx.shadowBlur = 22 * scale * dpr;
-      ctx.globalAlpha = .75 * rg; ctx.shadowColor = rgba(GS, 1); drawCore(G_S, GS, .16, 6); ctx.shadowColor = rgba(GI, 1); drawCore(G_I, GI, .16, 6);
-      ctx.shadowBlur = 0; ctx.globalAlpha = .8 * rg; drawCore(G_S, mixC(GS, LIGHT, .7), .05, 2.6); drawCore(G_I, mixC(GI, LIGHT, .7), .05, 2.6);
+      CORE_TAU = true;
+      ctx.globalAlpha = .75 * rg; shadowGroup(rgba(GS, 1), 22 * scale * dpr, () => drawCore(G_S, GS, .16, 6)); shadowGroup(rgba(GI, 1), 22 * scale * dpr, () => drawCore(G_I, GI, .16, 6));
+      ctx.globalAlpha = .8 * rg; drawCore(G_S, mixC(GS, LIGHT, .7), .05, 2.6); drawCore(G_I, mixC(GI, LIGHT, .7), .05, 2.6);
       CORE_TAU = null;
     }
     ctx.globalAlpha = film;
@@ -1394,12 +1418,8 @@ function render(t) {
     ctx.restore();
   }
   // 主笔迹：先画两条芯线（只在笔尖附近可见），再把两条绸带按远近一起画
-  ctx.save(); ctx.shadowColor = rgba(sunC, .5 + .4 * nk); ctx.shadowBlur = (6 + 10 * nk) * scale * dpr;
-  drawCore(G_S, sunC, .024, 1.6);
-  ctx.restore();
-  if (nk > .05) { ctx.save(); ctx.shadowColor = rgba(mixC(INKN, INKW, NG), .6 * nk); ctx.shadowBlur = 10 * nk * scale * dpr; }
-  drawCore(G_I, inkC, .022, 1.1);
-  if (nk > .05) ctx.restore();
+  shadowGroup(rgba(sunC, .5 + .4 * nk), (6 + 10 * nk) * scale * dpr, () => drawCore(G_S, sunC, .024, 1.6));
+  shadowGroup(rgba(mixC(INKN, INKW, NG), .6 * nk), nk > .05 ? 10 * nk * scale * dpr : 0, () => drawCore(G_I, inkC, .022, 1.1));
   if (RPASS !== 'behind') {
   pushRibbon(G_S, ribbonPal(...[0, 1, 2].map(i => mixC(PAL_SUN[i], PAL_SUNN[i], nk))));
   pushRibbon(G_I, ribbonPal(...[0, 1, 2].map(i => mixC(mixC(PAL_INK[i], PAL_INKN[i], nk), PAL_WHITE[i], NG))));
@@ -1431,13 +1451,10 @@ function render(t) {
       };
       ctx.lineJoin = 'round';
       const sat = A === HI ? [80, 132, 255] : [255, 96, 70];
-      ctx.shadowColor = rgba(sat, .9); ctx.shadowBlur = hw * 3.4 * K;
-      for (let pass = 0; pass < 2; pass++) runs(8, u => { ctx.strokeStyle = rgba(mixC(sat, glow, .5), .7 * MET * (1 - u) ** 1.2); ctx.lineWidth = Math.max(.5, hw * .75 * (1 - u)); });
-      ctx.shadowColor = rgba(glow, 1); ctx.shadowBlur = hw * 1.1 * K;
-      runs(8, u => { ctx.strokeStyle = rgba(mid, .95 * MET * (1 - u) ** 1.2); ctx.lineWidth = Math.max(.4, hw * .38 * (1 - u)); });
-      ctx.shadowBlur = 0;
+      shadowGroup(rgba(sat, .9), hw * 3.4 * K, () => { for (let pass = 0; pass < 2; pass++) runs(8, u => { ctx.strokeStyle = rgba(mixC(sat, glow, .5), .7 * MET * (1 - u) ** 1.2); ctx.lineWidth = Math.max(.5, hw * .75 * (1 - u)); }); });
+      shadowGroup(rgba(glow, 1), hw * 1.1 * K, () => runs(8, u => { ctx.strokeStyle = rgba(mid, .95 * MET * (1 - u) ** 1.2); ctx.lineWidth = Math.max(.4, hw * .38 * (1 - u)); }));
       // 碎光：一粒粒自己发光，同样只用模糊出晕
-      ctx.shadowColor = rgba(glow, .8); ctx.shadowBlur = hw * 1.2 * K;
+      shadowGroup(rgba(glow, .8), hw * 1.2 * K, () => {
       for (let j = 0; j < 30; j++) {
         const tk = Math.floor(tt * 30) / 30 - j / 30, h = hash(Math.round(tk * 30) * 3.7 + sd); if (h < .4) continue;
         const age = tt - tk, jj = Math.min(NT, Math.round(NT * Math.min(1, age / TL) ** (1 / 1.2))), q = pts[jj]; if (!q || bk[jj] === !!front) continue;
@@ -1446,7 +1463,7 @@ function render(t) {
       }
       // 头：一小颗亮芯
       if (bk[0] !== !!front) { const q = pts[0]; ctx.fillStyle = rgba(mixC(glow, core, .35), MET); ctx.beginPath(); ctx.arc(q[0], q[1], hw * .24, 0, TAU); ctx.fill(); }
-      ctx.shadowBlur = 0;
+      });
     }
     ctx.restore();
   };
@@ -1694,7 +1711,7 @@ function render(t) {
     // 只描前半球：后半球的金线会盖住里面的戒指
     const front = (pts, al, w, c = goldC) => { let run = []; for (const v of pts.map(X)) { const q = LZ && proj(v); if (!LZ || (q && q[2] < LZ[2])) run.push(v); else { if (run.length > 1) poly3(run, c, al, w, 1); run = []; } } if (run.length > 1) poly3(run, c, al, w, 1); };
     const TICK = mixC(goldC, [255, 250, 235], .6);
-    ctx.save(); ctx.shadowColor = rgba(goldC, .9 * a); ctx.shadowBlur = 16 * scale * dpr;
+    shadowGroup(rgba(goldC, .9 * a), 16 * scale * dpr, () => {
     ARM.forEach((r, j) => {
       const done = P(t, r.done - .2, r.done + .8); if (done <= 0) return;
       const al = (r.main ? .55 : .4) * a * done * (.7 + .3 * Math.exp(-(t - r.done) / 1.5)), S = v => armSpin(j, t, v);
@@ -1706,7 +1723,7 @@ function render(t) {
     // 极轴：外赤道环画完后穿过球心
     const pa = P(t, AXIS.done - .1, AXIS.done + .9);
     if (pa > 0) { const L = SPH * 1.12 * E(pa), e0 = add(WC, mul(POLE, -L)), e1 = add(WC, mul(POLE, L)), pts = []; for (let i = 0; i <= 24; i++) pts.push(lv(e0, e1, i / 24)); front(pts, .7 * a * pa, .04, TICK); }
-    ctx.restore();
+    });
   }
   drawLyricFX(t, st, nk, film, inkC, sunC, goldC, silvC, xf);
   drawMet(1);

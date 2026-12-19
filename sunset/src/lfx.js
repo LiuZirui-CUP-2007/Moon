@@ -60,10 +60,11 @@ function drawLyricFX(t, st, nk, film, inkC, sunC, goldC, silvC, xf) {
   const SILVER = mixC([128, 140, 160], [236, 240, 250], nk);
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const sc = scale * dpr;
-  if (film > .2) { ctx.shadowColor = rgba([70, 24, 36], .55 * film); ctx.shadowBlur = 5 * sc; }
   LFX.lw = 1 + .9 * film;
-  for (const L of LINES) {
-    if (t < L.a - .1 || t > L.b + 3.2) continue;
+  const act = LINES.filter(L => !(t < L.a - .1 || t > L.b + 3.2 || (L.a > 178.9 && L.a < 201.3)) && (L.key === 'ca1' || L.key === 'ca2'));
+  if (act.length) shadowGroup(rgba([70, 24, 36], .55 * film), film > .2 ? 5 * sc : 0, () => {
+  for (const L of act) {
+    // 织浑天仪那段只写《上邪》，不放歌词插画（见上面 act 的过滤）
     const rep = L.rep, big = 1 + .12 * rep, a = lineAlpha(L, t);
     if (L.key === 'ca1') { // 你追的风：一阵阵风从画面里吹过
       if (t > L.b + .8) continue;
@@ -81,6 +82,7 @@ function drawLyricFX(t, st, nk, film, inkC, sunC, goldC, silvC, xf) {
         polyStroke(pts, mixC([176, 122, 52], mixC([96, 116, 140], SILVER, nk), kD), aD * (1 - j * .1), 2); }
     }
   }
+  });
   ctx.restore();
 }
 window.__LINES = LINES;
