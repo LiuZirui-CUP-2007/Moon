@@ -850,7 +850,7 @@ function gather(G, A, NA, t, tl, startTau, xf, att, RW) {
     if (tau < startTau) continue;
     let w = last ? at3(A, t) : [A[i * 3], A[i * 3 + 1], A[i * 3 + 2]];
     let nv = last ? at3(NA, t) : [NA[i * 3], NA[i * 3 + 1], NA[i * 3 + 2]];
-    let am = 1;
+    let am = t > 266 ? 1 - ss(267.2, 272.2, t) : 1; // 结尾：两点越走越远，线慢慢淡没，化星时只剩光点
     // 飞进落日之后，婚礼段的笔迹不再回到原处
     if (!xf && t > 212.9 && tau > 144.5 && tau < 202.6) am = 0;
     // 开始织浑天仪时，互相缠绕的线圈慢慢淡去，只留两枚交扣的素圈和爱心
@@ -1522,7 +1522,7 @@ function render(t) {
   }
   if (t > BURST0 - .1 && t < 207 && !LZ) drawPetals(t, xf, nk);
   drawBeads(G_I, BEADS_I, tt, inkC, goldC); drawBeads(G_S, BEADS_S, tt, sunC, goldC);
-  drawPulses(G_I, tt, goldC); drawPulses(G_S, tt, mixC(sunC, LIGHT, .5));
+  if (tt < 119.8 || tt > 126.5) { drawPulses(G_I, tt, goldC); drawPulses(G_S, tt, mixC(sunC, LIGHT, .5)); } // 横光到红毯显形这段不放线上的流光
   // ===== 分段加料 =====
   // 太阳花：升调副歌里每个鼓点，橙线笔尖处开出一片花瓣，尖朝外；出段时一片片飘落进海里
   if (t > 84.3 && t < 116 && SUNF.length) {
