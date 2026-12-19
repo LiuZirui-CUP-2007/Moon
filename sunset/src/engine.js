@@ -242,7 +242,7 @@ function sI(t) {
 function zJ(t) { return ZJ + 2.8 * (t - 108.76); }
 function sepJ(t) { const u = t - 108.76; return lerp(lerp(8, 2.6, E(P(u, 0, 12))), 1.3, E(P(u, 12, 22))); }
 function lunge(t, odd) { if (t < 114.76 || t > 120.76) return 0; const v = (t - 114.76) / 1.5, k = Math.floor(v); return (k % 2 === (odd ? 1 : 0)) ? 1.1 * Math.sin(PI * (v - k)) : 0; }
-let NOBEAT = false; // 红毯用：两条线去掉心跳尖峰后的平滑轨迹
+let NOBEAT = false, CARPET = null; // 红毯用：两条线去掉心跳尖峰后的平滑轨迹
 function pairJ(t) {
   const z = zJ(t), s = sepJ(t), c = ss(120.76, 132.76, t);
   const w = ss(118, 122, t) * (1 - ss(130.5, 133.5, t)), ph = lerp(2.2, 0, c);
@@ -1602,8 +1602,13 @@ function render(t) {
   // 双向奔赴：两条线各执一边，中间铺开一条红毯——丝绒的深红，边上压暗、中间起绒光；顺着走向用细纤维一缕缕画，不再一块块拼
   // 每一拍一道光泽从笔尖扫回去；心跳同步时两边亮起金边；两线开始盘旋就从中间收拢回两条线
   if (t > 120 && t < 133.9) {
+    // 整条毯子先画在一张单独的图层上，毯尾一段渐隐再贴回来：不管窗口多高，画面里都看不到毯子的断口
+    if (!CARPET || CARPET.width !== cv.width || CARPET.height !== cv.height) CARPET = mkCanvas(cv.width, cv.height);
+    const lc = CARPET.getContext('2d'); lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, CARPET.width, CARPET.height); lc.setTransform(ctx.getTransform());
+    let SL = []; const LB = ss(120, 120.45, t) * (1 - ss(124.9, 126.1, t));
+    (ctx => {
     // 2:00 先是一道横光架在两条线中间跟着走，留下一条光带；2.8 秒里光慢慢褪下去、红毯慢慢显出来
-    const RG = 1, M = E(P(t, 123.1, 125.9)), LB = ss(120, 120.45, t) * (1 - ss(124.9, 126.1, t)); // 横光先单独走 3 秒，等毯尾出了画面再显出毯子
+    const RG = 1, M = E(P(t, 123.1, 125.9)); // 横光先单独走 3 秒，等毯尾出了画面再显出毯子（直接从透明渐显成红毯，不经过白色光膜）
     const T0 = 120, T1 = Math.min(t, 132.5), close = ss(132.3, 133.8, t), K = 16, CH = 3, S = [];
     const beats = []; for (let j = bs(beatT, t); j >= 0 && beatT[j] > T0 - .1; j--) if (beatT[j] < 132.6 && t - beatT[j] < 2.5) beats.push(beatT[j]);
     for (let tau = T0; ; tau = Math.min(T1, tau + 1 / 30)) {
@@ -1617,13 +1622,13 @@ function render(t) {
     const fm = (f, sd) => close > 0 ? (sd ? f * (1 - close) : 1 - (1 - f) * (1 - close)) : f;
     const PT = (q, f, sd = f < .5) => { const g = lerp(.5, fm(f, sd), q.gw); return [lerp(q.A[0], q.B[0], g), lerp(q.A[1], q.B[1], g)]; };
     const SHD = [70, 6, 16], BASE = [158, 16, 30], LITE = [205, 46, 54];
-    const Q0 = S.filter(Boolean); if (Q0.length > 1) {
+    SL = S.filter(Boolean); const Q0 = SL; if (Q0.length > 1) {
     // 投影之后的两条边再顺一遍，去掉近处一节节的锯齿
     const Q = Q0.map((q, i) => { const o = { ...q, A: [0, 0, q.A[2]], B: [0, 0, q.B[2]] }; let ws = 0; for (let k = -3; k <= 3; k++) { const r = Q0[i + k]; if (!r) continue; const w = 4 - Math.abs(k); ws += w; for (const e of ['A', 'B']) { o[e][0] += r[e][0] * w; o[e][1] += r[e][1] * w; } } for (const e of ['A', 'B']) { o[e][0] /= ws; o[e][1] /= ws; } return o; });
     // 一整条一笔铺下来：宽度方向分成很多条细绒，每条从头到尾是一个面，没有横向接缝
     const band = (f0, f1, i0 = 0, i1 = Q.length - 1) => { const sd = f0 + f1 < 1; ctx.beginPath(); let p = PT(Q[i0], f0, sd); ctx.moveTo(p[0], p[1]); for (let i = i0 + 1; i <= i1; i++) { p = PT(Q[i], f0, sd); ctx.lineTo(p[0], p[1]); } for (let i = i1; i >= i0; i--) { p = PT(Q[i], f1, sd); ctx.lineTo(p[0], p[1]); } ctx.closePath(); };
     const split = close > 0 ? [[0, .5], [.5, 1]] : [[0, 1]];
-    ctx.save(); ctx.lineJoin = 'round'; ctx.globalAlpha = M * M * (3 - 2 * M);
+    ctx.save(); ctx.lineJoin = 'round';
     const K = 22;
     for (let k = 0; k < K; k++) {
       const f0 = k / K, f1 = (k + 1) / K, f = (f0 + f1) / 2, e = Math.abs(f - .5) * 2, nap = 1 + .06 * (hash(k * 3.7) - .5);
@@ -1649,17 +1654,16 @@ function render(t) {
       ctx.strokeStyle = rgba(goldC, .9 * last.sync * (1 - close)); ctx.lineWidth = Math.max(1, Math.hypot(last.B[0] - last.A[0], last.B[1] - last.A[1]) * .025);
       ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const p of L) ctx.lineTo(p[0], p[1]); ctx.stroke();
     }
-    // 光带：还没化成红毯的部分，越靠前越亮
     ctx.globalAlpha = 1;
-    if (M > .002 && M < .995) {
-      const pa = PT(Q[0], .5), pb = PT(Q[Q.length - 1], .5), g = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]), L0 = Math.min(1, M * 4) * (1 - M);
-      g.addColorStop(0, rgba([255, 214, 160], .16 * L0)); g.addColorStop(.75, rgba([255, 226, 180], .34 * L0)); g.addColorStop(1, rgba([255, 240, 210], .55 * L0));
-      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; band(.04, .96); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
-    }
     ctx.restore();
     }
-    // 横光：架在两支笔之间，跟着往前走
-    const SL = S.filter(Boolean), sl = SL[SL.length - 1];
+    })(lc);
+    const mid = tau => lv(atC(HIc, tau), atC(HSc, tau), .5), p0 = proj(mid(120.02)), p1 = proj(mid(121.5));
+    if (p0 && p1) { lc.save(); lc.globalCompositeOperation = 'destination-out'; const g = lc.createLinearGradient(p0[0], p0[1], p1[0], p1[1]); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lc.fillStyle = g; lc.fillRect(-1e5, -1e5, 2e5, 2e5); lc.restore(); }
+    const MA = ss(123.1, 125.9, t); // 整张毯子一起淡入，避免一条条半透明的接缝
+    if (MA > .002) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = MA; ctx.drawImage(CARPET, 0, 0); ctx.restore(); }
+    // 横光：架在两支笔之间，跟着往前走（画在主画布上，叠加发光）
+    const sl = SL[SL.length - 1];
     if (LB > .01 && sl) {
       const pA = proj(lv(sl.a3, sl.b3, .02)), pB = proj(lv(sl.b3, sl.a3, .02));
       if (pA && pB) {
@@ -1672,7 +1676,7 @@ function render(t) {
         ctx.restore();
       }
     }
-  }
+    }
   // 空中光环
   {
     const i1 = bs(RINGt, t);
