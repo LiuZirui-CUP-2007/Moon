@@ -1179,8 +1179,8 @@ function render(t) {
     setCam(cp, cq, st.roll);
   }
   const inkC = mixC(mixC(INK, INKN, nk), INKW, NGT(t)), sunC = mixC(SUN, SUNN, nk), goldC = mixC(GOLD, GOLDN, nk), silvC = mixC(SILV, SILVN, nk);
-  const film = GLX ? nk : 0, NG = NGT(t), flare = .8 * ss(178, 182, t) * (1 - ss(203, 207, t));
-  if (GLX) { if (film > .001) GLX.draw(t, st.so, 1, flare, NG, starK(t)); else GLX.clear(); }
+  const film = GLX ? nk : 0, NG = NGT(t), flare = .8 * ss(178, 182, t) * (1 - ss(208.6, 210.6, t)), disc = t < 177.5 || t > 215 ? 1 : 1 - ss(177.6, 179.2, t); // 浑天仪这一场不画日轮，只留光晕和星芒
+  if (GLX) { if (film > .001) GLX.draw(t, st.so, 1, flare, NG, starK(t), disc); else GLX.clear(); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!GLX) { ctx.fillStyle = '#0e0d0c'; ctx.fillRect(0, 0, cv.width, cv.height); }
   const k = scale * dpr;

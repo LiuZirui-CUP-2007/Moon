@@ -958,7 +958,7 @@ const GLX = (() => {
   if (!gl) return null;
   const VS = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
   const FS = `precision highp float;
-uniform vec2 uRes, uOff; uniform float uK, uFF, uT, uFlare, uFade, uN, uStar;
+uniform vec2 uRes, uOff; uniform float uK, uFF, uT, uFlare, uFade, uN, uStar, uDisc;
 uniform vec3 uP, uF, uR, uU, uSun; uniform float uCr, uSr, uSunR, uSunV; uniform vec2 uSunS;
 const float W = 1920., H = 1080.;
 float h21(vec2 p){ p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
@@ -1041,7 +1041,7 @@ void main(){
   if (d.y >= 0.) {
     col = sky(d, s, true);
     float ang = acos(clamp(dot(d, s), -1., 1.));
-    float disc = 1. - smoothstep(sr * .97, sr * 1.01, ang);
+    float disc = (1. - smoothstep(sr * .97, sr * 1.01, ang)) * uDisc;
     vec3 dc = mix(vec3(3.2, 1.55, .55), vec3(2.4, .62, .2), smoothstep(0., sr, ang) * .8 + .3 * (1. - smoothstep(0., .04, s.y)));
     col = mix(col, dc, disc);
     col += vec3(2., .9, .4) * exp(-ang / (sr * (1.2 + 3. * uFlare))) * (.25 + 2.5 * uFlare) * (1. - .9 * uN);
@@ -1085,17 +1085,17 @@ void main(){
   gl.useProgram(pr);
   const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const al = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const n of ['uRes', 'uOff', 'uK', 'uFF', 'uT', 'uFlare', 'uFade', 'uP', 'uF', 'uR', 'uU', 'uSun', 'uCr', 'uSr', 'uSunR', 'uSunV', 'uSunS', 'uN', 'uStar']) U[n] = gl.getUniformLocation(pr, n);
+  const U = {}; for (const n of ['uRes', 'uOff', 'uK', 'uFF', 'uT', 'uFlare', 'uFade', 'uP', 'uF', 'uR', 'uU', 'uSun', 'uCr', 'uSr', 'uSunR', 'uSunV', 'uSunS', 'uN', 'uStar', 'uDisc']) U[n] = gl.getUniformLocation(pr, n);
   let on = true, gdpr = 1;
   return {
     clear() { if (!on) return; gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(.055, .051, .047, 1); gl.clear(gl.COLOR_BUFFER_BIT); on = false; },
-    draw(t, so, nk, flare, ng = 0, sk = 0) {
+    draw(t, so, nk, flare, ng = 0, sk = 0, disc = 1) {
       on = true;
       const k = scale * gdpr, vx = Math.round(ox * gdpr), vw = Math.round(W * k), vh = Math.round(H * k), vy = glc.height - Math.round(oy * gdpr) - vh;
       gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(.055, .051, .047, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.viewport(vx, vy, vw, vh);
       gl.uniform2f(U.uOff, vx, vy); gl.uniform1f(U.uK, k); gl.uniform1f(U.uFF, FF); gl.uniform1f(U.uT, t);
-      gl.uniform1f(U.uFlare, flare); gl.uniform1f(U.uFade, nk); gl.uniform1f(U.uN, ng); gl.uniform1f(U.uStar, sk);
+      gl.uniform1f(U.uFlare, flare); gl.uniform1f(U.uFade, nk); gl.uniform1f(U.uN, ng); gl.uniform1f(U.uStar, sk); gl.uniform1f(U.uDisc, disc);
       gl.uniform3fv(U.uP, CAM.p); gl.uniform3fv(U.uF, CAM.f); gl.uniform3fv(U.uR, CAM.r); gl.uniform3fv(U.uU, CAM.u);
       gl.uniform1f(U.uCr, CAM.cr); gl.uniform1f(U.uSr, CAM.sr); gl.uniform3fv(U.uSun, so.c); gl.uniform1f(U.uSunR, so.r);
       const q = proj(so.c); let v = 0;
@@ -1482,8 +1482,8 @@ function render(t) {
     setCam(cp, cq, st.roll);
   }
   const inkC = mixC(mixC(INK, INKN, nk), INKW, NGT(t)), sunC = mixC(SUN, SUNN, nk), goldC = mixC(GOLD, GOLDN, nk), silvC = mixC(SILV, SILVN, nk);
-  const film = GLX ? nk : 0, NG = NGT(t), flare = .8 * ss(178, 182, t) * (1 - ss(203, 207, t));
-  if (GLX) { if (film > .001) GLX.draw(t, st.so, 1, flare, NG, starK(t)); else GLX.clear(); }
+  const film = GLX ? nk : 0, NG = NGT(t), flare = .8 * ss(178, 182, t) * (1 - ss(208.6, 210.6, t)), disc = t < 177.5 || t > 215 ? 1 : 1 - ss(177.6, 179.2, t); // 浑天仪这一场不画日轮，只留光晕和星芒
+  if (GLX) { if (film > .001) GLX.draw(t, st.so, 1, flare, NG, starK(t), disc); else GLX.clear(); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!GLX) { ctx.fillStyle = '#0e0d0c'; ctx.fillRect(0, 0, cv.width, cv.height); }
   const k = scale * dpr;
