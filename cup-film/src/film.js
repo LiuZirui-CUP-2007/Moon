@@ -4,7 +4,6 @@ import { derrickScene } from './scenes/derrick.js';
 import { coreScene } from './scenes/core.js';
 import { tideScene } from './scenes/tide.js';
 import { windScene } from './scenes/wind.js';
-import { stormScene } from './scenes/storm.js';
 import { seaScene } from './scenes/sea.js';
 import { riverScene } from './scenes/river.js';
 import { starsScene } from './scenes/stars.js';
@@ -13,10 +12,12 @@ import { cityScene } from './scenes/city.js';
 import { formScene } from './scenes/form.js';
 import { sealScene } from './scenes/seal.js';
 import { buildLine } from './line.js';
+import { buildCaptions } from './captions.js';
 export async function buildFilm(E, A, progress = async () => { }) {
-  const S = {}, defs = [['derrick', derrickScene, CUT.rig], ['core', coreScene, CUT.core], ['tide', tideScene, CUT.tide], ['wind', windScene, CUT.wind], ['storm', stormScene, CUT.storm], ['sea', seaScene, CUT.stacks], ['river', riverScene, CUT.utube], ['stars', starsScene, CUT.stars], ['earth', earthScene, CUT.earth], ['city', cityScene, CUT.city], ['form', formScene, CUT.form], ['seal', sealScene, CUT.seal]];
+  const S = {}, defs = [['derrick', derrickScene, CUT.rig], ['core', coreScene, CUT.core], ['tide', tideScene, CUT.tide], ['wind', windScene, CUT.wind], ['sea', seaScene, CUT.storm], ['river', riverScene, CUT.utube], ['stars', starsScene, CUT.stars], ['earth', earthScene, CUT.earth], ['city', cityScene, CUT.city], ['form', formScene, CUT.form], ['seal', sealScene, CUT.seal]];
   for (const [k, f] of defs) { S[k] = await f(E, A); await progress(k); }
   E.overlay = buildLine(E, A, T => S.seal.camera(T));
+  E.captions = buildCaptions();
   E.blend = { map: A.pathd, cl: CL, cr: CR, rr: RR, rIn: R_IN, rOut: R_OUT };
   const at = (i, t) => ({ s: S[defs[i][0]], T: t - defs[i][2], name: defs[i][0] });
   const layersAt = t => {

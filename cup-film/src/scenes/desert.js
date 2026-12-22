@@ -25,6 +25,8 @@ vec3 sky(vec3 d){float h=max(d.y,0.);vec3 col=air(d);
   g+=vec3(1.,.16,.22)*pow(sat(1.-abs(w3-.62)*9.),2.)*band*.13*(1.-dust);
   float grit=pow(noise(d*420.),9.)*3.2+pow(noise(d*780.+5.),11.)*4.5;g+=mix(vec3(.75,.85,1.),vec3(1.,.82,.62),core)*grit*(band*.9+wide*.35)*(1.-.92*dust);
   col+=g*smoothstep(.0,.10,h);col+=stars(d)*(.8+1.1*band)*(1.-.85*dust)*smoothstep(.0,.10,h);return col;}
+float d2_(vec3 p,float g){vec3 L=vec3(0.,g+30.,0.)-p;return dot(L,L);}
+vec3 meteor(vec3 d){float u=(uTime-.62)/.55;if(u<0.||u>1.)return vec3(0.);vec2 q=vec2(d.x,d.y)/max(-d.z,.05),a=vec2(-.62,.34),v=normalize(vec2(.90,-.28));q-=a;float x=dot(q,v)-u*.62,y=dot(q,vec2(-v.y,v.x));return vec3(.75,.88,1.)*exp(-y*y*2.2e6/(1.+9.*sat(-x*4.)))*exp(x*13.)*step(x,0.)*sin(PI*u)*5.;}
 void main(){
   if(uOff>.5){outColor=vec4(.002,.002,.003,1.);gl_FragDepth=.99999;return;}
   vec3 ro=uCam,rd=rayDir();float top=uGY+125.;float t=ro.y>top?(rd.y<0.?(top-ro.y)/rd.y:1e6):.5;float pt=t;bool hit=false;
@@ -35,10 +37,12 @@ void main(){
     float sh=1.;for(int i=1;i<9;i++){float s=5.*float(i)*float(i)+.008*t;vec3 k=p+MOON*s;float d=k.y-uGY-dune(k.xz,2);sh=min(sh,sat(.72+d/(s*.075+.0012*t)));}
     float dif=sat(dot(n,MOON))*sh;vec3 alb=vec3(.52,.30,.150)*(.82+.36*fbm3(vec3(q*.021,1.)))*(t<700.?.62+.76*fbm3(vec3(q*.19,3.)):1.);
     col=alb*(vec3(.58,.78,1.08)*dif*.80+vec3(.022,.040,.090)*(.35+.65*n.y)*.90+vec3(1.,.74,.50)*.040*sat(dot(n,normalize(vec3(.1,.30,-1.)))));
+    // the wind: veils of sand racing low over the ground, thickest where they leave a crest
+    {vec2 a=vec2(dot(q,vec2(.94,.34)),dot(q,vec2(-.34,.94)));a.y+=16.*(n2(a*.006+3.)-.5);float g=fbm3(vec3(a.x*.013-uTime*1.35,a.y*.060,uTime*.25)),k=noise(vec3(a.x*.045-uTime*3.6,a.y*.21,uTime*.6));float v=smoothstep(.50,.80,g*.80+k*.24)*(.30+.90*smoothstep(4.,40.,h));col=mix(col,vec3(.075,.070,.072)+vec3(.62,.44,.27)*(.070+.42*uLamp*(5200./(d2_(p,uGY)+9000.))),v*.62*exp(-t*.00042));}
     // the one lamp
     vec3 L=vec3(0.,uGY+30.,0.)-p;float d2=dot(L,L);col+=alb*vec3(1.,.56,.22)*uLamp*(.25+.75*sat(dot(n,normalize(L))))*(2600./(d2+1500.)+60000./(d2+60000.)*.62);
     float f=1.-exp(-t*.000135);col=mix(col,hz,f*.92);}
-  else{col=sky(rd);t=16000.;}
+  else{col=sky(rd)+meteor(rd);t=16000.;}
   float ah=atan(rd.x,-rd.z);
   outColor=vec4(col,1.);if(hit)writeDepth(ro+rd*t);else gl_FragDepth=.99999;
 }`;

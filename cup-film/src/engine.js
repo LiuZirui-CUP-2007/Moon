@@ -128,7 +128,7 @@ export class Engine {
       const cap = (x, m) => m && m < 9 ? m * Math.tanh(x / m) : x, yaw = cap(orbit.yaw * lim, c.caps?.[0]), pitch = cap(orbit.pitch * lim, c.caps?.[orbit.pitch > 0 ? 1 : 2]);
       const right = new THREE.Vector3().crossVectors(c.look ? f : f.clone().negate(), up).normalize();
       const q = new THREE.Quaternion().setFromAxisAngle(up.clone().normalize(), yaw * (c.look ? 1 : -1)); q.multiply(new THREE.Quaternion().setFromAxisAngle(right, pitch * (c.look ? 1 : -1)));
-      d.applyQuaternion(q); if (c.look) { tar.copy(pos).add(d); c.fov *= Math.sqrt(orbit.zoom); } else { d.multiplyScalar(orbit.zoom); pos.copy(tar).add(d); if (c.minY !== undefined) pos.y = Math.max(pos.y, c.minY); }
+      d.applyQuaternion(q); if (c.look) { tar.copy(pos).add(d); c.fov *= Math.sqrt(orbit.zoom); } else { d.multiplyScalar(orbit.zoom); pos.copy(tar).add(d); if (c.fl) pos.addScaledVector(c.fl, Math.max(0, c.fh - pos.dot(c.fl))); }
     }
     cam.fov = c.fov; cam.aspect = this.aspect ?? this.w / this.h; cam.near = c.near ?? .05; cam.far = c.far ?? 1000;
     cam.up.copy(up); cam.position.copy(pos); cam.lookAt(tar); if (c.roll) cam.rotateZ(c.roll);
@@ -151,7 +151,7 @@ export class Engine {
   // one world, start to finish: draw, occlusion, camera blur and focus
   develop(L, t, shutter, out, two) {
     const s = L.s, { rt, c } = this.drawScene(s, L.T, t, two), cam = this.cam;
-    this.setCam(this.prevCam, s.camera(L.T - shutter), this.orbit);
+    this.setCam(this.prevCam, s.camera(L.T - shutter * (s.shut ?? 1)), this.orbit); // shut: a shorter exposure, for shots whose detail must survive a fast move
     const M = this.pMB.uniforms, useAO = s.ao && this.quality !== 'low';
     if (useAO) {
       const A = this.pAO.uniforms; A.tB.value = rt.depthTexture; A.px.value.set(1 / this.w, 1 / this.h); A.iP.value.copy(cam.projectionMatrixInverse); A.Pm.value.copy(cam.projectionMatrix); A.rad.value = s.ao; this.blit(this.pAO, this.ao);
@@ -176,6 +176,7 @@ export class Engine {
     }
     // the emblem line: its own world, laid over the graded-to-be picture after blur so it never smears
     const O2 = this.overlay; if (O2 && O2.update(t, this)) { this.setCam(this.ocam, O2.camera(t), this.orbit); r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(O2.scene, this.ocam); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, pic); }
+    const C = this.captions; if (C && C.update(t, this.aspect ?? this.w / this.h)) { r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(C.scene, C.camera); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, pic); }
     let src = pic; const D = this.pDown.uniforms;
     for (let i = 0; i < this.bl.length; i++) { D.tA.value = src.texture; D.px.value.set(1 / src.width, 1 / src.height); D.first.value = i === 0 ? 1 : 0; this.blit(this.pDown, this.bl[i]); src = this.bl[i]; }
     const S = this.pStreak.uniforms; S.tA.value = this.bl[1].texture; S.px.value.set(1 / this.st[0].width, 0); S.first.value = 1; S.s.value = 1.5; this.blit(this.pStreak, this.st[0]);

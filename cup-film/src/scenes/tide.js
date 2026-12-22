@@ -24,6 +24,8 @@ const float TH0=${TH0.toFixed(4)},TH1=(${TH1.toFixed(4)}),LEN=${((TH0 - TH1) * R
 vec2 course(vec2 p){vec2 q=p-cR;float th=atan(q.y,q.x);if(th>2.6)th-=2.*PI;vec2 a=q-R*vec2(cos(TH0),sin(TH0)),ta=vec2(sin(TH0),-cos(TH0)),na=vec2(cos(TH0),sin(TH0));vec2 b=q-R*vec2(cos(TH1),sin(TH1)),tb=vec2(sin(TH1),-cos(TH1)),nb=vec2(cos(TH1),sin(TH1));
   float xa=dot(a,ta),xb=dot(b,tb);if(xa<0.&&abs(dot(a,na)-xa*xa*1.6)<.14&&q.y>0.)return vec2(xa,dot(a,na)-xa*xa*1.6);if(xb>0.&&q.y<0.&&abs(dot(b,nb))<.14)return vec2(LEN+xb,dot(b,nb)-xb*xb*1.1);
   float x=(TH0-th)*R;return x<0.||x>LEN?vec2(99.,9.):vec2(x,length(q)-R);}
+// the swell: three trains of long waves, sharp at the crest
+float roll(vec2 p){vec2 q=p+.050*(vec2(n2(p*2.6),n2(p*2.6+7.))-.5);float b=sin(dot(q,vec2(47.,-11.))+uTime*5.1+1.),c=sin(dot(q,vec2(38.,-70.))+uTime*6.6+2.);return .52*pow(.5+.5*sin(dot(q,vec2(24.,-19.))+uTime*3.5),2.2)+.30*pow(.5+.5*b,1.8)+.18*(.5+.5*c);}
 float depth(vec2 p,float d,float s,float r){
   float u5=f5(p*8.5+vec2(f3(p*4.),f3(p*4.+7.))*2.5);float out_=.05+9.*pow(sat((d+.075*(u5-.52)+.002)/(.12+.30*f3(p*3.3+40.))),1.25)+.42*smoothstep(.54,.66,f5(p*26.+2.))*smoothstep(.02,.05,d);                                             // the reef slope on the outside
   float lag=.16+.85*pow(sat(1.-(R-r)/R),.0)*.0+.34*f3(p*7.+3.)-.20*smoothstep(.55,.72,f5(p*18.+2.));lag=mix(.05,lag,smoothstep(.0,.045,d));  // the lagoon the island holds in its arm
@@ -32,7 +34,7 @@ vec2 slope(vec2 p,float px){vec2 s=vec2(0.);float a=1.;vec2 q=p*92.+vec2(n2(p*5.
   for(int i=0;i<5;i++){float k=92.*exp2(float(i)*1.25);float fade=smoothstep(.9,.15,px*k);if(fade<=0.)break;vec3 u=vec3(q,t+float(i)*9.);float c=noise(u);s+=vec2(noise(u+vec3(.35,0.,0.))-c,noise(u+vec3(0.,.35,0.))-c)*a*fade;q=mat2(.8,.6,-.6,.8)*q*2.378+vec2(t*.6,0.);t*=1.35;a*=.92;}
   return s*.50;}
 const float C0=.44,C1=.60;
-float cdens(vec3 p,int o){vec2 q=p.xy+vec2(uTime*.014,uTime*.005);float cover=.720-.195*smoothstep(.70,1.6,length((p.xy-vec2(.02,.03))*vec2(.80,1.15)));float h=(p.z-C0)/(C1-C0);float base=f3(q*2.6+11.);if(base<cover-.09)return 0.;float d=base*.62+.38*(o>3?fbm5(vec3(q*11.,p.z*13.+uTime*.05)):fbm3(vec3(q*11.,p.z*13.+uTime*.05)))+.045;d-=cover+.26*pow(abs(h-.18)*1.15,1.5);return sat(d*9.);}
+float cdens(vec3 p,int o){vec2 q=p.xy+vec2(uTime*.060,uTime*.024);float cover=.720-.195*smoothstep(.70,1.6,length((p.xy-vec2(.02,.03))*vec2(.80,1.15)));float h=(p.z-C0)/(C1-C0);float base=f3(q*2.6+11.);if(base<cover-.09)return 0.;float d=base*.62+.38*(o>3?fbm5(vec3(q*11.,p.z*13.+uTime*.22)):fbm3(vec3(q*11.,p.z*13.+uTime*.22)))+.045;d-=cover+.26*pow(abs(h-.18)*1.15,1.5);return sat(d*9.);}
 // what the hull leaves behind it: x = foam, y = water full of air
 vec2 wake(vec2 p,float px){vec2 c=course(p);float s=uL-c.x,l=c.y,al=abs(l);if(s<-.10)return vec2(0.);s=max(s,0.);float old=exp(-s*1.15)*exp(min(c.x,0.)*9.);
   float n1=f5(p*62.+vec2(uTime*.10,0.)),n2_=1.-abs(noise(vec3(p*170.,uTime*.5))*2.-1.),n3=n2(vec2(s*70.-uTime*2.,l*160.));
@@ -45,13 +47,14 @@ void main(){
   vec3 ro=uCam,rd=rayDir();float t=-ro.z/rd.z;for(int i=0;i<6;i++){vec2 p=(ro+rd*t).xy;t=mix(t,(zf(p)-ro.z)/rd.z,.85);}
   vec3 P=ro+rd*t;vec2 p=P.xy;float px=t*uTanFov*2./uRes.y;float s_,r_;float d=shore(p,s_,r_);
   // cloud shadow
-  float cs;{vec2 q=p+SUN.xy/SUN.z*(C0+.04)+vec2(uTime*.014,uTime*.005);cs=.8*smoothstep(-.05,.16,fbm5(vec3(q*2.6+11.,3.7))-.720+.195*smoothstep(.70,1.6,length((q-vec2(.02,.03))*vec2(.80,1.15))));}float sh=1.-.50*smoothstep(.0,.9,cs);vec3 v=-rd,hv=normalize(v+SUN);vec3 col;
+  float cs;{vec2 q=p+SUN.xy/SUN.z*(C0+.04)+vec2(uTime*.060,uTime*.024);cs=.8*smoothstep(-.05,.16,fbm5(vec3(q*2.6+11.,3.7))-.720+.195*smoothstep(.70,1.6,length((q-vec2(.02,.03))*vec2(.80,1.15))));}float sh=1.-.50*smoothstep(.0,.9,cs);vec3 v=-rd,hv=normalize(v+SUN);vec3 col;
   // ---- water
-  vec2 sl=slope(p,px);float dp=depth(p+(rd.xy/-rd.z*.012-sl*.006),d,s_,r_);
+  vec2 sl=slope(p,px);float open_=smoothstep(.0,.16,d)*(.55+.9*n2(p*2.1+uTime*.12)),sw=roll(p);sl+=vec2(roll(p+vec2(.004,0.))-sw,roll(p+vec2(0.,.004))-sw)/.004*.0105*open_;float dp=depth(p+(rd.xy/-rd.z*.012-sl*.006),d,s_,r_);
   vec3 sand=vec3(.88,.80,.62)*(.66+.55*f5(p*48.));sand=mix(sand,vec3(.20,.21,.13),.72*smoothstep(.44,.62,f5(p*21.+4.))*smoothstep(.008,.04,d));
   vec3 ab=vec3(3.3,.42,.22);col=sand*exp(-ab*dp)*1.10;
   vec3 deep=mix(vec3(.0090,.088,.150),vec3(.0190,.158,.232),smoothstep(.25,.75,f5(p*1.7+vec2(uTime*.02,0.))))*(.90+.20*f3(vec2(p.x*7.+p.y*3.,p.y*26.-p.x*11.))),teal=vec3(.030,.360,.370);
   col+=deep*(1.-exp(-dp*.80))+teal*(1.-exp(-dp*2.6))*exp(-dp*.50)*.80;
+  col*=1.+.34*(sw-.42)*open_;col+=vec3(.012,.095,.105)*smoothstep(.62,.98,sw)*open_*.55;
   vec2 wk=wake(p,px);col=mix(col,vec3(.110,.480,.500),sat(wk.y)*.62);
   vec3 n=normalize(vec3(-sl*(1.-.55*sat(wk.y)),1.));
   float F=.02+.98*pow(1.-sat(dot(n,v)),5.);col=mix(col,vec3(.36,.58,.86),F);float nh=sat(dot(n,hv));
@@ -61,7 +64,8 @@ void main(){
   float foam=wk.x;
   float ln=f5(p*95.+uTime*.25);float surf=exp(-pow((d-.030-.075*pow(f3(p*4.6+60.),1.5)-.005*sin(uTime*.9+7.*n2(p*5.)))/.0055,2.))*smoothstep(.36,.60,f3(p*7.+70.))*step(R-.02,r_+.3*step(1.,s_))*smoothstep(-.12,.02,r_-R);foam+=surf*smoothstep(.40,.64,ln+.06)*.9;
   foam+=smoothstep(.010,.0,abs(d-.003-.003*sin(uTime*1.3+p.x*30.)))*.55*smoothstep(.3,.6,ln+.12);
-  float cap=smoothstep(.66,.80,f5(vec2(p.x*.86+p.y*.5,p.y*.86-p.x*.5)*vec2(120.,310.)+vec2(uTime*.6,0.)))*smoothstep(.46,.68,f3(p*5.+3.))*smoothstep(.14,.28,d)*(1.-sat(wk.y));foam+=cap*.42;
+  for(int i=0;i<3;i++){float u=fract(uTime*.36+float(i)/3.+.55*n2(p*2.3+5.));float at=.062*(1.-u)*(1.-u)+.002;float x=(d-at)/(.0020+.0032*u);float lip=exp(-x*x)*1.0+.45*step(0.,x)*exp(-x*.33)*smoothstep(.42,.62,ln);foam+=lip*sin(PI*sqrt(u))*smoothstep(.30,.55,ln*.6+.45*n2(p*24.+float(i)*9.))*.85*smoothstep(-.05,.03,r_-R+.05*step(.5,u));}
+  float cap=smoothstep(.66,.80,f5(vec2(p.x*.86+p.y*.5,p.y*.86-p.x*.5)*vec2(120.,310.)+vec2(uTime*2.2,uTime*.7)))*smoothstep(.40,.95,sw)*smoothstep(.40,.62,f3(p*5.+3.))*smoothstep(.14,.28,d)*(1.-sat(wk.y));foam+=cap*.42;
   col=mix(col,vec3(.93,.95,.96)*(.30+.62*sh)*(.72+.34*sat(dot(n,SUN)*1.3)),sat(foam)*.94);
   // ---- the island: jungle on an old crater rim, pale beaches
   if(d<.012){float ee=max(.0016,px);float h=landH(p);vec3 ln3=normalize(vec3(h-landH(p+vec2(ee,0.)),h-landH(p+vec2(0.,ee)),ee*1.15));float hs=0.;for(int i=1;i<6;i++){float q=.007*float(i);hs=max(hs,(landH(p+SUN.xy*q*1.38)-h)/(q*1.25));}

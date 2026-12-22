@@ -19,7 +19,7 @@ const fail = e => { window.ERR = String(e?.stack || e); console.error(e); $('msg
 
   // ---------- size: 16:9-ish stage, device pixels, capped, then scaled to what the GPU can hold
   let scale = 1, W = 0, H = 0, dirty = true; const stage = $('stage');
-  const layout = () => { const vw = innerWidth, vh = innerHeight, asp = clamp(vw / vh, 1.6, 2.4), w = Math.min(vw, vh * asp), h = w / asp; stage.style.width = w + 'px'; stage.style.height = h + 'px'; const dpr = window.devicePixelRatio || 1, k = Math.min(1, MAXH / (h * dpr)) * dpr * scale; W = Math.round(w * k / 2) * 2; H = Math.round(h * k / 2) * 2; dirty = true; };
+  const layout = () => { const vw = innerWidth, vh = innerHeight, asp = clamp(vw / vh, 1.6, 2.4), w = Math.min(vw, vh * asp), h = w / asp; stage.style.width = w + 'px'; stage.style.height = h + 'px'; const dpr = window.devicePixelRatio || 1, k = Math.min(1, MAXH / (h * dpr)) * dpr * scale; W = Math.round(w * k / 2) * 2; H = Math.round(h * k / 2) * 2; E.captions.scale = clamp(520 / h, 1, 1.35); dirty = true; };
   addEventListener('resize', layout); layout();
 
   // ---------- calibrate: compile every shot, time it, spend the frame budget where it is needed

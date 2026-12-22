@@ -34,15 +34,17 @@ void main(){
   vec3 col=alb*(sun*dif+vec3(.075,.135,.285)*ao*(.45+.55*n.z)*1.10);
   col+=alb*vec3(1.,.50,.24)*.16*sat(-dot(n.xy,SUN.xy)*.8+.2)*ao*(1.-dif)*.35;                           // bounce off the lit wall opposite
   // cloud shadows
-  float cs=smoothstep(.52,.70,fbm5(vec3(p*1.25+vec2(uTime*.030,-uTime*.012),4.)));col*=1.-.45*cs;
+  float cs=smoothstep(.52,.70,fbm5(vec3(p*1.25+vec2(uTime*.200,-uTime*.080),4.)));col*=1.-.45*cs;
   // the river: glacier water that mirrors a burning sky
-  float wv=.0115+.0060*(n2(p*17.)-.5);float w=smoothstep(wv+px*1.2,wv-px*1.2,dr);float rp=fbm3(vec3(p*vec2(130.,170.),uTime*.5))-.5;float gl=pow(sat(.56+rp*.20+.34*sin(p.x*4.3+p.y*2.6+1.2)),2.4);float mid_=smoothstep(wv,wv*.25,dr);
+  float wv=.0115+.0060*(n2(p*17.)-.5);float w=smoothstep(wv+px*1.2,wv-px*1.2,dr);vec2 fl=p*vec2(130.,170.)-vec2(uTime*9.,-uTime*3.);float rp=fbm3(vec3(fl,uTime*1.6))-.5;float gl=pow(sat(.56+rp*.20+.34*sin(p.x*4.3+p.y*2.6+1.2)),2.4);float mid_=smoothstep(wv,wv*.25,dr);
   col=mix(col,vec3(.020,.085,.120)*(.6+.6*ao)*(.5+.7*mid_)+vec3(.10,.19,.33)*(.35+.65*gl)*(.4+.6*mid_)+vec3(1.,.50,.19)*gl*gl*1.15*mid_,w);
   vec3 hl=vec3(uHead.xy-p,uHead.z+.03-z);float hd=dot(hl,hl);col+=(alb*.9+w*.5)*vec3(1.,.52,.18)*uB*(.35+.65*sat(dot(n,normalize(hl))))*(.018/(hd+.007))*(1.+.4*uPul);
   col+=(alb+.4*w)*vec3(1.,.50,.17)*lineGlow(p,z*.8)*.42;
   // mist asleep in the valleys, catching the light where a pass lets the sun in
-  float mz=.060+.085*fbm3(vec3(p*2.2+vec2(uTime*.02,0.),7.));float mw=fbm3(vec3(p*3.+vec2(0.,uTime*.02),3.));float mf=fbm5(vec3(p*vec2(7.,9.)+mw*2.2+vec2(uTime*.05,uTime*.02),uTime*.03+2.));float md=smoothstep(mz,mz*.15,z+.05*(mf-.5))*smoothstep(.46,.74,mf*.62+mw*.42)*smoothstep(.010,.060,dr);
+  float mz=.060+.085*fbm3(vec3(p*2.2+vec2(uTime*.12,0.),7.));float mw=fbm3(vec3(p*3.+vec2(uTime*.10,uTime*.16),3.));float mf=fbm5(vec3(p*vec2(7.,9.)+mw*2.2+vec2(uTime*.62,uTime*.34),uTime*.16+2.));float md=smoothstep(mz,mz*.15,z+.05*(mf-.5))*smoothstep(.46,.74,mf*.62+mw*.42)*smoothstep(.010,.060,dr);
   float far_=length((p-vec2(0.,-.1))*vec2(.62,.95));md*=.62+.5*smoothstep(.35,1.3,far_);col=mix(col,vec3(.115,.165,.270)*.95+vec3(1.,.52,.27)*(.10+.50*S.r)*.55,sat(md)*.88);
+  // torn cloud high above the peaks, driven by the jet stream; its shadow is the one on the snow
+  {vec2 a=p*1.06;float w=fbm3(vec3(a*1.6+vec2(uTime*.22,-uTime*.09),6.));float c=fbm5(vec3(a*vec2(2.3,3.4)+w*1.5+vec2(uTime*.46,-uTime*.18),uTime*.10+9.));float k=smoothstep(.55,.80,c*.75+w*.32)*(.25+.75*smoothstep(.20,.75,length(p-vec2(0.,-.45))));col=mix(col,vec3(.30,.34,.46)+vec3(1.,.55,.30)*.55*smoothstep(.50,.80,c),k*.62);}
   // aerial perspective and the frame falling into shade
   col=mix(col,vec3(.055,.090,.165),(1.-exp(-(ZM-z)*.75))*.55);col*=1.-.62*smoothstep(.75,2.0,length((p-vec2(-.25,.05))*vec2(.80,1.15)));
   outColor=vec4(max(col,0.),1.);writeDepth(P);

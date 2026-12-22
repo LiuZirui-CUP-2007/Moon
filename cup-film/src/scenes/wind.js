@@ -23,9 +23,9 @@ float trees(vec2 p,out float id){vec2 g=p/.052,c=floor(g);float h=0.,thin=.35+.6
 float map(vec2 p,float near,out float tr,out float id){float h=land(p);tr=0.;id=0.;if(near>.5&&h>-3.){tr=trees(p,id);}return h+tr;}
 float high(vec3 p,float near){float h=land(p.xz);if(near<.5||h<=-3.)return h;if(p.y-h>.20)return h+.14;float a;return h+trees(p.xz,a);}
 vec3 sky(vec3 d){float s=max(dot(d,uSun),0.),h=d.y;vec3 c=mix(vec3(.92,.34,.12),vec3(.30,.18,.22),smoothstep(-.02,.11,h));c=mix(c,vec3(.045,.070,.145),smoothstep(.07,.32,h));c*=.55+.45*smoothstep(-.6,.9,dot(normalize(d.xz),normalize(uSun.xz)));
-  if(h>.004){vec2 q=d.xz/(h+.10);float n=fbm5(vec3(q*vec2(.85,2.3)+vec2(uTime*.02,0.),2.));float m=smoothstep(.46,.72,n)*smoothstep(.005,.06,h);c=mix(c,mix(vec3(.10,.09,.13),vec3(1.25,.50,.22),smoothstep(.80,.46,n)*(.35+.65*pow(s,3.)))*.85,m*.75);}
+  if(h>.004){vec2 q=d.xz/(h+.10);float n=fbm5(vec3(q*vec2(.85,2.3)+vec2(uTime*.24,uTime*.05),2.));float m=smoothstep(.46,.72,n)*smoothstep(.005,.06,h);c=mix(c,mix(vec3(.10,.09,.13),vec3(1.25,.50,.22),smoothstep(.80,.46,n)*(.35+.65*pow(s,3.)))*.85,m*.75);}
   c+=vec3(1.,.55,.22)*(pow(s,18.)*.20+pow(s,160.)*.42)+vec3(1.,.80,.48)*(smoothstep(.99982,.99993,s)*9.+pow(s,2600.)*1.6);return c;}
-float cdens(vec3 p,int o){float h=(p.y-DECK);vec3 q=p*vec3(.42,.95,.42)+vec3(uTime*.045,-uTime*.018,uTime*.02);float roll=n2(p.xz*.13+vec2(uTime*.012,2.))-.5,cut=.40+(h-roll*1.05+.05)*.52;if(cut>1.02)return 0.;float n=noise(q)*.55;if(n+.47<cut)return 0.;n+=noise(q*2.13+7.)*.27;if(n+.2<cut)return 0.;if(o>2&&n<cut+.29)n+=noise(q*4.7+vec3(uTime*.05,0.,3.))*.13+noise(q*10.1)*.065;else n+=.0975;
+float cdens(vec3 p,int o){float h=(p.y-DECK);vec3 q=p*vec3(.42,.95,.42)+uTime*vec3(.50,-.085,.13);float roll=n2(p.xz*.13+vec2(uTime*.16,uTime*.04+2.))-.5,cut=.40+(h-roll*1.05+.05)*.52;if(cut>1.02)return 0.;float n=noise(q)*.55;if(n+.47<cut)return 0.;n+=noise(q*2.13+7.)*.27;if(n+.2<cut)return 0.;if(o>2&&n<cut+.29)n+=noise(q*4.7+vec3(uTime*.45,0.,3.))*.13+noise(q*10.1)*.065;else n+=.0975;
   return sat((n-cut)*3.6);}
 void main(){
   vec3 ro=TI*uCam,rd=TI*rayDir();vec3 roS=uCam,rdS=rayDir();

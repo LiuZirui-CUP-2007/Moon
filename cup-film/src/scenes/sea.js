@@ -2,27 +2,31 @@ import * as THREE from 'three';
 import { CUT, clamp, soft, beatNo, lerp, ss } from '../timeline.js';
 import { STROKES, framed, pointAt, progress } from '../path.js';
 import { V3, glow, rng, mergeGeometries } from '../lib.js';
+import { breaker } from './breaker.js';
 // The open ocean in a storm.  A jack-up platform stands in it on two lattice legs; the part of them above the deck is exactly the emblem's
 // two upper strokes.  1 seal unit = 200 m, the lens hangs 30 m above the water and the waves are allowed to be bigger than that.
-const SEA = -.300, DECK = .262, D0 = CUT.stacks;
+const SEA = -.300, DECK = .262, D0 = CUT.storm, HIT = STROKES.hookU[1] + .03; // the wave lands as the second hook is finished
+// one sky for the marched ocean and for everything that mirrors it
+const SKY = /* glsl */`vec3 sky(vec3 d){float h=max(d.y,0.);vec2 g=d.xz/(h+.16);vec2 w=vec2(uTime*.130,uTime*.045);float a=fbm5(vec3(g*.62+w,uTime*.06)),b=fbm3(vec3(g*1.7+w*2.+a*1.5,4.)),c=fbm5(vec3(g*vec2(2.6,3.2)+w*3.+b*1.2,8.));
+  float body=smoothstep(.22,.80,a*.55+b*.33+c*.22);
+  vec3 col=mix(vec3(.046,.060,.078),vec3(.0065,.0095,.0150),body);col=mix(col,vec3(.110,.128,.140)*(.75+.5*b),exp(-h*9.)*.85);
+  // a break in the cloud behind the platform
+  vec2 q=d.xy/max(-d.z,.12);float gap=smoothstep(.05,-.25,d.z)*exp(-pow((q.x-.05)*2.6,2.)-pow((q.y-.115)*7.,2.));col+=vec3(.30,.34,.36)*gap*(.25+.95*smoothstep(.62,.30,c*.6+b*.4))*.62;
+  // lightning lights the cloud from inside
+  vec2 l=q-uBolt;float r=length(l*vec2(.8,1.15));col+=uFl*(exp(-r*5.2)*1.25+exp(-r*1.7)*.22)*(.22+1.35*pow(sat(1.-body*.85+.25*(c-.5)),2.));return col;}
+`;
 const frag = /* glsl */`
-uniform vec3 uFl;uniform vec2 uBolt;uniform float uP,uHy;uniform vec2 uHx;
+uniform vec3 uFl;uniform vec2 uBolt;uniform float uP,uHy,uWv;uniform vec2 uHx;
 const float SEA=${SEA.toFixed(3)};
 float n2(vec2 p){return noise(vec3(p,.5));}
 // a storm sea: sharp crests, broad troughs, a long swell carrying a shorter one
 float oct(vec2 u,float ch){u+=noise(vec3(u,.5))*2.-1.;vec2 w=1.-abs(sin(u)),s=abs(cos(u));w=mix(w,s,w);return pow(1.-pow(w.x*w.y,.65),ch);}
-float hs(vec2 p,int n){float t=uTime*.95;float f=5.2,a=.066,ch=3.4,h=0.;vec2 q=p*vec2(.72,1.);q=mat2(.96,.28,-.28,.96)*q;
+float hs(vec2 p,int n){float t=uTime*1.35;float f=5.2,a=.066,ch=3.4,h=0.;vec2 q=p*vec2(.72,1.);q=mat2(.96,.28,-.28,.96)*q;
   h+=.050*sin(dot(p,vec2(1.1,3.6))-t*1.15+1.6*n2(p*.9))+.026*sin(dot(p,vec2(-2.6,4.9))-t*1.5+1.3);
   for(int i=0;i<n;i++){float d=oct((q+t*.085)*f,ch)+oct((q-t*.085)*f,ch);h+=d*a;q=mat2(1.6,1.2,-1.2,1.6)*q;f*=.95;a*=.235;ch=mix(ch,1.,.22);}
-  return h-.075;}
-vec3 sky(vec3 d){float h=max(d.y,0.);vec2 g=d.xz/(h+.16);vec2 w=vec2(uTime*.035,uTime*.012);float a=fbm5(vec3(g*.62+w,uTime*.02)),b=fbm3(vec3(g*1.7+w*2.+a*1.5,4.)),c=fbm5(vec3(g*vec2(2.6,3.2)+w*3.+b*1.2,8.));
-  float body=smoothstep(.22,.80,a*.55+b*.33+c*.22);
-  vec3 col=mix(vec3(.046,.060,.078),vec3(.0065,.0095,.0150),body);col=mix(col,vec3(.110,.128,.140)*(.75+.5*b),exp(-h*9.)*.85);
-  // a break in the cloud behind the platform
-  vec2 q=vec2(d.x/-d.z,d.y/-d.z);float gap=exp(-pow((q.x-.05)*2.6,2.)-pow((q.y-.115)*7.,2.));col+=vec3(.30,.34,.36)*gap*(.25+.95*smoothstep(.62,.30,c*.6+b*.4))*.62;
-  // lightning lights the cloud from inside
-  vec2 l=q-uBolt;float r=length(l*vec2(.8,1.15));col+=uFl*(exp(-r*5.2)*1.25+exp(-r*1.7)*.22)*(.22+1.35*pow(sat(1.-body*.85+.25*(c-.5)),2.));return col;}
-void main(){
+  // make room for the breaker, which brings its own water
+  float m=uWv*exp(-pow(abs(p.x-.12)/1.18,6.))*smoothstep(.62,.20,p.y)*smoothstep(-6.4,-4.6,p.y);return mix(h-.075,-.16,m);}
+${SKY}void main(){
   vec3 ro=uCam,rd=rayDir();vec3 col;float tHit=1e3;bool hit=false;
   float top=SEA+.175;float t=ro.y>top?(rd.y<0.?(top-ro.y)/rd.y:1e3):0.02;t=max(t,.02);float pt=t;
   if(rd.y<.06){for(int i=0;i<90;i++){vec3 p=ro+rd*t;float d=p.y-SEA-hs(p.xz,3);if(d<.0007*t){hit=true;break;}pt=t;t+=max(d*.62,.0012*t);if(t>60.||(rd.y>0.&&p.y>top))break;}}
@@ -53,12 +57,12 @@ const legMat = U => { const m = new THREE.MeshStandardMaterial({ color: 0x59636e
 // everything on the platform is lit by the storm, its own lamps and the light that climbs the legs
 function lit(m, U, leg = false) {
   m.customProgramCacheKey = () => 'sea' + leg; m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform vec3 uFl;uniform float uP,uHy;uniform vec2 uHx;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform vec3 uFl;uniform float uP,uHy,uVeil;uniform vec2 uHx;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.060,.074,.084)+uFl*.10,uVeil);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {vec3 a=diffuseColor.rgb+.02;vec3 N=normalize(vNormal);float rim=pow(1.-abs(N.z),2.);totalEmissiveRadiance+=a*uFl*(.05+1.5*rim);float x=vW.x<0.?uHx.x:uHx.y;vec2 d=vec2((vW.x-x)*1.2,vW.y-uHy);
       totalEmissiveRadiance+=a*vec3(1.,.54,.20)*uP*(.045/(dot(d,d)*3.+.012))${leg ? '+a*vec3(1.,.50,.17)*uP*.62*smoothstep(.004,-.004,vW.y-uHy)*smoothstep(.255,.30,vW.y)' : ''};}`); }; return m;
 }
 export function seaScene(E) {
-  const scene = new THREE.Scene(), R = rng(31), U = { uFl: { value: V3(0, 0, 0) }, uP: { value: 0 }, uHy: { value: 0 }, uHx: { value: new THREE.Vector2() } }, march = E.march(frag, { ...U, uBolt: { value: new THREE.Vector2(.02, .22) } });
+  const scene = new THREE.Scene(), R = rng(31), U = { uFl: { value: V3(0, 0, 0) }, uP: { value: 0 }, uHy: { value: 0 }, uHx: { value: new THREE.Vector2() }, uVeil: { value: 0 }, uBolt: { value: new THREE.Vector2(.02, .22) }, uNoise: { value: E.noise }, uWv: { value: 1 } }, march = E.march(frag, U), rigG = new THREE.Group(); scene.add(rigG);
   const n = g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }, Y = V3(0, 1, 0), q4 = new THREE.Quaternion(), parts = { leg: [], hull: [], dark: [], red: [], white: [], win: [] };
   const rod = (k, a, b, r, seg = 6) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), seg, 1); g.applyQuaternion(q4.setFromUnitVectors(Y, d.normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); parts[k].push(n(g)); };
   const box = (k, x0, y0, z0, x1, y1, z1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); parts[k].push(n(g)); };
@@ -79,9 +83,9 @@ export function seaScene(E) {
   for (let i = 0; i < 34; i++) { const x = -.185 + i * .011; rod('white', V3(x, DECK, .052), V3(x, DECK + .0062, .052), .0003, 3); } for (const y of [.0031, .0062]) rod('white', V3(-.150, DECK + y, .052), V3(.157, DECK + y, .052), .0003, 3);
   for (const x of [-.05, .03, .08]) rod('dark', V3(x, DECK - .04, -.05), V3(x, SEA - .1, -.05), .0022, 6);
   const mats = { leg: legMat(U), hull: lit(new THREE.MeshStandardMaterial({ color: 0x39434d, roughness: .55, metalness: .4 }), U), dark: lit(new THREE.MeshStandardMaterial({ color: 0x20262c, roughness: .6, metalness: .4 }), U), red: lit(new THREE.MeshStandardMaterial({ color: 0x8c1c14, roughness: .5 }), U), white: lit(new THREE.MeshStandardMaterial({ color: 0x8b949c, roughness: .55, metalness: .2 }), U), win: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.1, .95) }) };
-  for (const k in parts) if (parts[k].length) scene.add(new THREE.Mesh(mergeGeometries(parts[k]), mats[k]));
+  for (const k in parts) if (parts[k].length) rigG.add(new THREE.Mesh(mergeGeometries(parts[k]), mats[k]));
   // lamps
-  const lamp = (x, y, z, s, c) => { const g = glow(s, c); g.position.set(x, y, z); scene.add(g); return g; }; for (const [x, y, z] of [[-.165, .012, .056], [-.07, .012, .056], [.02, .036, .05], [.075, .024, .05], [.150, .028, .045], [.003, .10, .012], [-.02, .034, .05], [.176, .056, .05]]) lamp(x, DECK + y, z, .034, [2.6, 1.75, .95]); for (const [x, y] of [[.003, DECK + .214]]) lamp(x, y, .01, .030, [3.2, .16, .05]);
+  const lamp = (x, y, z, s, c) => { const g = glow(s, c); g.position.set(x, y, z); lamps.push(g); rigG.add(g); return g; }, lamps = []; for (const [x, y, z] of [[-.165, .012, .056], [-.07, .012, .056], [.02, .036, .05], [.075, .024, .05], [.150, .028, .045], [.003, .10, .012], [-.02, .034, .05], [.176, .056, .05]]) lamp(x, DECK + y, z, .034, [2.6, 1.75, .95]); for (const [x, y] of [[.003, DECK + .214]]) lamp(x, y, .01, .030, [3.2, .16, .05]);
   const tips = [XL, XR].map(x => lamp(x, TOP + .004, .012, .05, [3.4, .18, .05])), pens = [0, 1].map(() => lamp(0, 0, .03, .20, [3.0, 1.55, .48]));
   scene.add(new THREE.HemisphereLight(0x9fb6c8, 0x0c1416, .55)); const key = new THREE.DirectionalLight(0xb9d0e0, .9); key.position.set(-.6, 1.2, .5); scene.add(key); const rimL = new THREE.DirectionalLight(0xaecbe0, 1.6); rimL.position.set(.4, .7, -1.6); scene.add(rimL); const dk = new THREE.PointLight(0xffb870, .05, .5, 1.6); dk.position.set(0, DECK + .07, .12); scene.add(dk);
   // the bolt: a forked path that grounds itself on the leg tips when the strokes are finished
@@ -89,11 +93,13 @@ export function seaScene(E) {
   const strip = (B, w0) => { const pos = [], idx = []; B.L.forEach(([x, y], i) => { const [u, v] = B.L[Math.min(i + 1, B.L.length - 1)], [p, q] = B.L[Math.max(0, i - 1)], l = Math.hypot(u - p, v - q) || 1, ox = -(v - q) / l * w0, oy = (u - p) / l * w0; pos.push(x - ox, y - oy, B.z, x + ox, y + oy, B.z); if (i) { const a = i * 2; idx.push(a - 2, a - 1, a, a - 1, a + 1, a); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g; };
   const boltM = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   [[XL, 41], [XR, 87]].forEach(([x, s], i) => { const B = bolt(x + (i ? .22 : -.16), 1.75, x, TOP + .003, -.004, s); scene.add(new THREE.Mesh(strip(B, .0021), boltM[i])); const r = rng(s + 5); for (let k = 0; k < 5; k++) { const p = B.L[Math.floor((.18 + .6 * r()) * B.L.length)], d = (r() < .5 ? -1 : 1) * (.10 + .22 * r()); scene.add(new THREE.Mesh(strip(bolt(p[0], p[1], p[0] + d, p[1] - .10 - .22 * r(), -.01, s + k * 9 + 3), .0009), boltM[i])); } });
-  const T1 = STROKES.lleg[1], V = V3(0, 0, 0);
-  return { name: 'sea', march, scene, camera: framed({ K: 1 }, D0), update(T, t) {
+  const wave = breaker(U, SEA, SKY, CUT.storm - .3, HIT); scene.add(...wave.parts);
+  const T1 = STROKES.lleg[1];
+  return { name: 'sea', march, scene, msaa: true, camera: framed({ K: 1 }, D0), update(T, t) {
     const a = pointAt('lleg', progress('lleg', t)), b = pointAt('rleg', progress('rleg', t)), on = ss(STROKES.lleg[0] - .1, STROKES.lleg[0] + .15, t); U.uHy.value = (a[1] + b[1]) / 2; U.uHx.value.set(a[0], b[0]); U.uP.value = on * (1 + .5 * soft(t, 8));
     // far flashes on the beat, and the strike itself as the pen reaches the tips
     const k = beatNo(t), far = soft(t, 9) * (.35 + .65 * ((k * .618) % 1)), x = t - (T1 - .06), hit = x < 0 ? ss(-.16, 0, x) : (1 + x * 5) * Math.exp(-x * 5); U.uFl.value.set(.60, .76, 1).multiplyScalar(.42 * far + 1.0 * hit);
-    march.uniforms.uBolt.value.set(...(hit > .12 ? [.02, .23] : [.34 * Math.sin(k * 2.4), .15 + .10 * Math.cos(k * 1.7)])); boltM.forEach((m, i) => { m.color.setRGB(3.2, 4.2, 6).multiplyScalar(Math.max(0, i ? hit : hit * .9)); m.visible = hit > .01; });
-    pens.forEach((p, i) => { const q = i ? b : a; p.position.set(q[0], q[1], .03); p.material.uniforms.k.value = on * .8; }); tips.forEach(p => p.material.uniforms.k.value = .9); } };
+    U.uWv.value = wave.update(t); const out = ss(HIT + .16, HIT + .85, t); U.uVeil.value = 1 - out; rigG.visible = t > HIT + .12; for (const g of lamps) g.material.uniforms.k.value = out;
+    U.uBolt.value.set(...(hit > .12 ? [.02, .23] : [.34 * Math.sin(k * 2.4), .15 + .10 * Math.cos(k * 1.7)])); boltM.forEach((m, i) => { m.color.setRGB(3.2, 4.2, 6).multiplyScalar(Math.max(0, i ? hit : hit * .9)); m.visible = hit > .01; });
+    pens.forEach((p, i) => { const q = i ? b : a; p.position.set(q[0], q[1], .03); p.material.uniforms.k.value = on * .8; }); tips.forEach(p => p.material.uniforms.k.value = .9 * out); } };
 }

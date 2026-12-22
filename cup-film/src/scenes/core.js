@@ -15,7 +15,7 @@ float shaft(vec3 p){vec2 q=p.xy-AX;float r=length(q),f=max(p.z-uEnd,0.);
 vec3 nrm(vec3 p,float e){vec2 k=vec2(1,-1);return normalize(k.xyy*shaft(p+k.xyy*e)+k.yyx*shaft(p+k.yyx*e)+k.yxy*shaft(p+k.yxy*e)+k.xxx*shaft(p+k.xxx*e));}
 float ember(vec3 rd,float s,float sp){vec3 q=rd*s;q.z*=.35;q+=vec3(uTime*.05,-uTime*.03,uTime*sp);vec3 i=floor(q),f=fract(q)-.5;float h=h12(i.xy+i.z*17.3);vec3 o=(h13(h*917.)-.5)*.7;return step(.965,h)*smoothstep(.075,.0,length(f-o))*fract(h*771.);}
 vec3 iron(vec3 n,float mu,float px){ // plates of darker slag riding on white-hot metal
-  float t=uTime*.10;vec3 q=n*4.4;vec3 w=vec3(fbm3(q+t),fbm3(q+vec3(5.2,1.3,2.8)-t),fbm3(q+vec3(1.7,9.2,4.1)+t*.7))-.5;vec3 u=q*1.15+w*2.6;
+  float t=uTime*.36;vec3 q=n*4.4;vec3 w=vec3(fbm3(q+t),fbm3(q+vec3(5.2,1.3,2.8)-t),fbm3(q+vec3(1.7,9.2,4.1)+t*.7))-.5;vec3 u=q*1.15+w*2.6;
   float a=fbm5(u*1.5+t*.8),c=1.-abs(noise(u*3.1+3.)*2.-1.),d=1.-abs(noise(u*7.3+w*2.+9.)*2.-1.),e=noise(u*23.);
   float big=smoothstep(.34,.70,fbm3(n*1.9+t*.4+w*.25));float heat=pow(c,11.)*.80+pow(d,14.)*.42+smoothstep(.56,.80,a)*.85;heat*=.22+1.25*big;heat+=.045*e;
   float cool=.35+.65*smoothstep(.35,.62,a+.12*e);
@@ -30,10 +30,11 @@ void main(){
   {vec3 q=rd*2.6+vec3(0.,0.,uTime*.03);float w=fbm3(q+3.);float m=fbm5(q*1.9+w*2.2);float g=smoothstep(.40,.95,m)*.55;float near=exp(-(miss-1.)*.42);col+=(vec3(.050,.0052,.0018)*g*1.1+vec3(.0050,.0016,.0018))*(.25+1.1*near);}
   if(h>0.){vec3 p=ro+rd*tc,n=normalize(p-uC);col=iron(n,sat(dot(n,-rd)),0.);}
   else{ // corona: thin, streaming outwards
-    vec3 r3=ro+rd*(-b)-uC;vec3 dir=r3/length(r3);float x=miss-1.;float st=fbm3(dir*5.5+vec3(0.,0.,-uTime*.25)+x*1.5);float ray=fbm3(vec3(dir.xy*13.,x*1.8-uTime*.5));
+    vec3 r3=ro+rd*(-b)-uC;vec3 dir=r3/length(r3);float x=miss-1.;float st=fbm3(dir*5.5+vec3(0.,0.,-uTime*.95)+x*1.5);float ray=fbm3(vec3(dir.xy*13.,x*1.8-uTime*1.7));
     col+=vec3(1.,.20,.032)*(exp(-x*8.5)*.55+exp(-x*2.3)*.105)*(.45+1.1*st)+vec3(1.,.50,.14)*exp(-x*30.)*.85*(.6+.8*ray)+vec3(1.,.16,.03)*exp(-x*1.7)*.10*smoothstep(.45,.85,ray);
-    // seismic shells: hair-thin spheres that leave the core on the beat
-    for(int i=0;i<3;i++){float R=1.45+float(i)*.95+uPul*.05;float dd=abs(miss-R);col+=vec3(1.,.36,.10)*(.050-.012*float(i))*exp(-dd*dd*9000.)*(.35+.9*smoothstep(.3,.7,noise(dir*3.+float(i)*7.)));}}
+    {float H=.55*pow(noise(dir*4.3+vec3(uTime*.42,3.,uTime*.30)),3.2)+.05*ray;float tg=fbm3(vec3(dir*11.)+vec3(0.,0.,x*7.-uTime*2.6));float f=smoothstep(H,H*.25,x+.10*(tg-.5));col+=(vec3(1.,.24,.035)*.85+vec3(1.,.55,.16)*exp(-x*16.))*f*smoothstep(.30,.68,tg)*1.15;}   // flames
+    // seismic shells: hair-thin spheres that keep leaving the core
+    for(int i=0;i<3;i++){float u=fract(uTime*.352+float(i)/3.);float R=1.04+3.4*u;float dd=abs(miss-R);col+=vec3(1.,.36,.10)*.085*(1.-u)*(1.-u)*smoothstep(0.,.08,u)*exp(-dd*dd*5200.)*(.35+.9*smoothstep(.3,.7,noise(dir*3.+float(i)*7.)));}}
   col*=uHot;
   // the shaft
   float t=.02;bool hit=false;vec3 lit=normalize(uC-ro);

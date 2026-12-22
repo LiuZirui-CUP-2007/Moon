@@ -11,7 +11,7 @@ export const STROKES = {
   larc: [bar(1) + .06, bar(4) - BEAT * .75, S.larc], rarc: [bar(4), bar(5) + BAR * .75, S.rarc],
   hookL: [bar(6), bar(7) + BAR * .5, S.hookL], hookU: [bar(6) + BEAT * .5, bar(7) + BAR * .62, S.hookU],
   lleg: [bar(8) + BEAT, bar(9) - .08, S.lleg], rleg: [bar(8) + BEAT, bar(9) - .08, S.rleg], base: [bar(9) + .12, bar(10) - .10, S.base],
-  inner: [bar(10), bar(10) + BAR * .92, circle(R_IN, Math.PI / 2, -1)], outer: [bar(11), bar(12) + BAR * .8, circle(R_OUT, -Math.PI / 2)]
+  inner: [bar(10), bar(10) + BAR * .92, circle(R_IN, Math.PI / 2, -1)], outer: [bar(11), bar(12) + 2 * BEAT, circle(R_OUT, -Math.PI / 2)]
 };
 // progress leaps on each beat and coasts in between
 const step = (x, m) => { const b = Math.floor(x), f = x - b; return b + lerp(f, 1 - (1 - f) ** 3, m); }, surge = k => k === 'rarc' ? .16 : .62; // a boat draws that one, and boats do not leap
@@ -30,7 +30,7 @@ export const headLight = (t, out = new THREE.Vector3()) => { const at = t => { c
 export const FOV = 40; const TF = Math.tan(FOV * Math.PI / 360), H0 = .74;
 const T_IN = 1.85, HH = [[T_IN, H0], [bar(4), .757], [bar(6), .80], [bar(7), .885], [bar(8), 1.0], [bar(9), 1.055], [bar(10), 1.08], [bar(11), 1.10], [bar(13), 1.12], [bar(15), 1.13]].map(([t, h]) => [t, Math.log(h)]);
 // how far the time-stop orbit may swing in each world: [yaw, up, down], in radians, so nobody ends up inside a wall or under the floor
-const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.wind, [.42, .30, .30]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [1, .9, .9]], [CUT.utube, [.9, .45, .045]], [CUT.stars, [.24, .18, .18]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [CUT.form, [1.2, .8, .42]], [99, [1.05, .8, .8]]];
+const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.wind, [.42, .30, .30]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [.95, .50, .035]], [CUT.utube, [.9, .45, .045]], [CUT.stars, [.24, .18, .18]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [CUT.form, [1.2, .8, .42]], [99, [1.05, .8, .8]]];
 // the opening is one crane move in two straight parts: level flight over the dunes at a constant height, with the one light held on the centre line, then a plumb drop
 // onto it, through the crown of the derrick to its rotary table.  The flight is timed by the angle at which the light is seen, so it sweeps under the lens evenly.
 const DEG = Math.PI / 180, ZF = 98;
@@ -40,15 +40,24 @@ function opening(t) {
 }
 // then the fall goes on through the open table: how far above the drill floor the camera still is, 1 = where it hovers, 0 = level with the hole
 export const WELL = .22, dive = t => Math.max(1e-3, 1 - clamp((t - 1.88) / (CUT.bore + .05 - 1.88)) ** 2.5);
+// over the city, and only there, the lens leaves its axis: it leans over until the towers stand up, swings once around the emblem so that they
+// slide past each other, takes the two heavy beats like a blow, and is back on the axis before the lights go out
+const LEAN = [[CUT.city - .05, 0], [CUT.city + 1.05, 1.02], [CUT.city + 1.55, .97], [CUT.form + .02, 0]], SWING = [[CUT.city - .05, 0], [CUT.city + .70, .36], [CUT.city + 1.75, -.24], [CUT.form + .02, 0]], NEAR = [[CUT.city, 0], [CUT.city + 1.2, -.13], [CUT.form + .02, 0]];
+const blow = (t, b) => { const x = t - b; return x < 0 ? 0 : (1 - Math.exp(-x * 60)) * Math.exp(-x * 7.5); };
 export function rig(t) {
   if (t < T_IN) return opening(t);
   const d = Math.exp(key(HH, t)) / TF;
+  if (t > LEAN[0][0] && t < CUT.form + .02) {
+    const p = key(LEAN, t), y = key(SWING, t), r = d * Math.exp(key(NEAR, t)), s = blow(t, bar(13)) + .8 * blow(t, bar(14)), j = (f, q) => Math.sin(t * f + q) * s;
+    const pos = new THREE.Vector3(Math.sin(y) * Math.sin(p), -Math.sin(p) * Math.cos(y), Math.cos(p)).multiplyScalar(r), tar = new THREE.Vector3(.016 * j(47, 0), .020 * j(61, 1), 0), up = new THREE.Vector3(-Math.sin(y) * Math.cos(p), Math.cos(p) * Math.cos(y), Math.sin(p));
+    return { pos: pos.add(new THREE.Vector3(.020 * j(53, 2), .016 * j(43, 4), .014 * j(67, 3))), tar, up, roll: .010 * j(39, 5), fov: FOV, dist: r, near: .05, far: 40, lim: 1, caps: [9, .9, Math.max(.03, 1.2 - p)], fl: new THREE.Vector3(0, 0, 1), fh: .66 }; // fl, fh: stay above the roofs
+  }
   return { pos: new THREE.Vector3(0, 0, d), tar: new THREE.Vector3(0, 0, 0), up: new THREE.Vector3(0, 1, 0), fov: FOV, dist: d, near: .05, far: 40, lim: 1, caps: CAPS.find(c => t < c[0])[1] };
 }
 // put the shared camera into a scene's own units.  frame = { K: units per seal unit, o: seal-space point at the scene's origin, flat: true when the emblem lies on the ground }
 export function framed(frame, start, extra = {}) {
   const { K = 1, o = [0, 0, 0], flat = false } = frame, m = v => flat ? new THREE.Vector3(v.x, v.z, -v.y) : v;
-  return T => { const c = rig(start + T), O = new THREE.Vector3(...o), e = typeof extra === 'function' ? extra(T, c) : extra; c.pos = m(c.pos.sub(O).multiplyScalar(K)); c.tar = m(c.tar.sub(O).multiplyScalar(K)); c.up = m(c.up); c.near *= K; c.far = 60 * K; c.focus = c.dist * K; return Object.assign(c, e); };
+  return T => { const c = rig(start + T), O = new THREE.Vector3(...o), e = typeof extra === 'function' ? extra(T, c) : extra; c.pos = m(c.pos.sub(O).multiplyScalar(K)); c.tar = m(c.tar.sub(O).multiplyScalar(K)); c.up = m(c.up); if (c.fl) { c.fl = m(c.fl); c.fh *= K; } c.near *= K; c.far = 60 * K; c.focus = c.dist * K; return Object.assign(c, e); };
 }
 export const toFrame = ({ K = 1, o = [0, 0, 0] }, p, out = new THREE.Vector3()) => out.set((p.x - o[0]) * K, (p.y - o[1]) * K, ((p.z ?? 0) - o[2]) * K);
 // closed outline of the two circles fused together (what the first two strokes trace), notch rounded by k
