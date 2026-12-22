@@ -107,14 +107,14 @@ export class Engine {
     this.pUp = pass(P + `uniform float k;void main(){vec2 e=px;vec3 s=texture(tA,vUv).rgb*4.;s+=2.*(texture(tA,vUv+vec2(e.x,0)).rgb+texture(tA,vUv-vec2(e.x,0)).rgb+texture(tA,vUv+vec2(0,e.y)).rgb+texture(tA,vUv-vec2(0,e.y)).rgb);
       s+=texture(tA,vUv+e).rgb+texture(tA,vUv-e).rgb+texture(tA,vUv+vec2(e.x,-e.y)).rgb+texture(tA,vUv+vec2(-e.x,e.y)).rgb;o=vec4(s/16.*k,1.);}`, { tA: u(null), px: u(new THREE.Vector2()), k: u(1) }, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
     this.pStreak = pass(P + `uniform float s;uniform int first;void main(){vec3 c=vec3(0.);float W=0.;for(int i=-7;i<=7;i++){float w=exp(-float(i*i)*.045);vec3 k=texture(tA,vUv+vec2(px.x*s*float(i),0.)).rgb;if(first==1)k=max(k-3.,0.)/(1.+lum(k)*.04);c+=k*w;W+=w;}o=vec4(c/W,1.);}`, { tA: u(null), px: u(new THREE.Vector2()), s: u(1), first: u(0) });
-    this.pFinal = pass(P + `uniform float bloom,streak,ca,vig,grain,expo,fade,flash,satu;uniform vec3 flashCol,tintS,tintH;
+    this.pFinal = pass(P + `uniform vec2 cp;uniform float bloom,streak,ca,vig,grain,expo,fade,flash,satu;uniform vec3 flashCol,tintS,tintH;
     vec3 aces(vec3 c){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=a*c;c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);return clamp(b*c,0.,1.);}
-    void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec3 c;vec2 k=d*r2*ca;c.r=texture(tA,vUv-k).r;c.g=texture(tA,vUv).g;c.b=texture(tA,vUv+k).b;
+    void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec3 c;vec2 k=d*r2*ca*(1.-cp.y*smoothstep(.105,.055,abs(vUv.x-cp.x))*smoothstep(.46,.36,abs(d.y)));c.r=texture(tA,vUv-k).r;c.g=texture(tA,vUv).g;c.b=texture(tA,vUv+k).b;
       vec3 b=texture(tB,vUv).rgb;c=mix(c,b,bloom);c+=texture(tC,vUv).rgb*streak*vec3(1.,.72,.42);
       c*=expo;c*=1.-vig*smoothstep(.05,.62,r2);c+=flashCol*flash;float l=lum(c);c=max(mix(vec3(l),c,satu),0.);c*=mix(tintS,tintH,smoothstep(.0,.6,l));
       c=aces(c)*fade;c=pow(c,vec3(1./2.2));
       float g=fract(sin(dot(gl_FragCoord.xy+fract(uTime*7.13)*311.,vec2(12.9898,78.233)))*43758.5453)-.5;c+=g*grain*(1.-.6*lum(c))*fade;c+=(ign(gl_FragCoord.xy)-.5)/255.;o=vec4(c,1.);}`,
-      { tA: u(null), tB: u(null), tC: u(null), uTime: u(0), bloom: u(.12), streak: u(.1), ca: u(.02), vig: u(.45), grain: u(.03), expo: u(1), fade: u(1), flash: u(0), satu: u(1.05), flashCol: u(new THREE.Vector3(1, .8, .5)), tintS: u(new THREE.Vector3(.94, 1, 1.08)), tintH: u(new THREE.Vector3(1.03, 1, .96)) });
+      { tA: u(null), tB: u(null), tC: u(null), uTime: u(0), bloom: u(.12), streak: u(.1), ca: u(.02), cp: u(new THREE.Vector2(-1, 0)), vig: u(.45), grain: u(.03), expo: u(1), fade: u(1), flash: u(0), satu: u(1.05), flashCol: u(new THREE.Vector3(1, .8, .5)), tintS: u(new THREE.Vector3(.94, 1, 1.08)), tintH: u(new THREE.Vector3(1.03, 1, .96)) });
     // FXAA + light contrast-adaptive sharpen + upscale to canvas
     this.pOut = pass(P + `uniform float sharp;vec3 T(vec2 q){return texture(tA,q).rgb;}void main(){vec3 m=T(vUv),nw=T(vUv+vec2(-1,-1)*px),ne=T(vUv+vec2(1,-1)*px),sw=T(vUv+vec2(-1,1)*px),se=T(vUv+vec2(1,1)*px);
       float a=lum(nw),b=lum(ne),c=lum(sw),d=lum(se),e=lum(m);float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));vec3 r=m;
@@ -176,7 +176,8 @@ export class Engine {
     }
     // the emblem line: its own world, laid over the graded-to-be picture after blur so it never smears
     const O2 = this.overlay; if (O2 && O2.update(t, this)) { this.setCam(this.ocam, O2.camera(t), this.orbit); r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(O2.scene, this.ocam); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, pic); }
-    const C = this.captions; if (C && C.update(t, this.aspect ?? this.w / this.h)) { r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(C.scene, C.camera); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, pic); }
+    const C = this.captions; this.pFinal.uniforms.cp.value.set(-1, 0); if (C && C.update(t, this.aspect ?? this.w / this.h)) { this.pFinal.uniforms.cp.value.copy(C.at); // no colour fringes on the words
+      r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(C.scene, C.camera); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, pic); }
     let src = pic; const D = this.pDown.uniforms;
     for (let i = 0; i < this.bl.length; i++) { D.tA.value = src.texture; D.px.value.set(1 / src.width, 1 / src.height); D.first.value = i === 0 ? 1 : 0; this.blit(this.pDown, this.bl[i]); src = this.bl[i]; }
     const S = this.pStreak.uniforms; S.tA.value = this.bl[1].texture; S.px.value.set(1 / this.st[0].width, 0); S.first.value = 1; S.s.value = 1.5; this.blit(this.pStreak, this.st[0]);
