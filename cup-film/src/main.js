@@ -25,7 +25,7 @@ const fail = e => { window.ERR = String(e?.stack || e); console.error(e); $('msg
   // ---------- calibrate: compile every shot, time it, spend the frame budget where it is needed
   const gl = E.r.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   if (!q.has('nocal')) {
-    const probes = [1.9, 3.7, 5, 6.5, 8, 9.5, 10.9, 12.2, 13.6, 15, 16.4, 17.9, 19.3, 20.3, 22.4, 25], cost = {}; let slow = 0;
+    const probes = [1.9, 3.7, 5, 6.5, 8, 9.5, 10.9, 12.2, 13.6, 15, 16.4, 17.9, 19.3, 21.2, 24.9, 27], cost = {}; let slow = 0;
     for (const t of probes) { draw(t, W, H); sync(); await frame(); if (slow) continue; const n = 3, t0 = performance.now(); let c = 0; for (; c < n && performance.now() - t0 < 250; c++) draw(t + .02 * c, W, H); sync(); const ms = (performance.now() - t0) / c, k = F.layersAt(t)[0].name; cost[k] = Math.max(cost[k] ?? 0, ms); if (ms > 400) slow = 1; $('bar').style.transform = 'scaleX(1)'; }
     const BUDGET = 12.5, mesh = Math.max(...Object.entries(cost).filter(([k]) => !F.S[k].march).map(x => x[1]), 1), base = Math.min(...Object.values(cost)) * .8;
     if (slow) { scale = .4; E.quality = 'low'; for (const s of Object.values(F.S)) if (s.march) s.res = .5; }
@@ -38,7 +38,7 @@ const fail = e => { window.ERR = String(e?.stack || e); console.error(e); $('msg
     draw(BLEND[0][0], W, H); sync(); window.FILM.cost = cost; layout();
   }
   // ---------- state
-  let st = 'idle', t = 1.02, rate = 0, last = performance.now(), T1 = F.duration; const O = E.orbit, aim = { yaw: 0, pitch: 0, zoom: 1 };
+  let st = 'idle', t = .30, rate = 0, last = performance.now(), T1 = F.duration; const O = E.orbit, aim = { yaw: 0, pitch: 0, zoom: 1 };
   const set = s => { st = s; body.dataset.s = s; dirty = true; poke(); };
   let hideT = 0; const poke = () => { body.classList.remove('quiet'); clearTimeout(hideT); if (st === 'play') hideT = setTimeout(() => body.classList.add('quiet'), 1800); };
   const calm = () => { aim.yaw = aim.pitch = 0; aim.zoom = 1; O.yaw = Math.atan2(Math.sin(O.yaw), Math.cos(O.yaw)); };

@@ -3,7 +3,7 @@ export const BAR = 1.42016, BEAT = BAR / 4, D0 = 0.08;
 export const bar = k => D0 + BAR * k;
 const RAW = [1.511,1.876,2.235,2.579,2.940,3.296,3.647,4.007,4.350,4.712,5.074,5.421,5.777,6.141,6.671,6.849,7.206,7.553,7.912,8.276,8.618,8.975,9.342,9.683,10.049,10.405,10.760,11.109,11.467,11.823,12.163,12.532,12.886,13.240,13.592,13.947,14.299,14.657,15.011,15.364,15.722,16.080,16.435,16.790,17.321,17.498,18.030,18.199,18.566,18.918,19.277,19.631,19.980,20.340,20.691,21.042,21.407,21.762,22.118,22.461,23.007,23.168,23.712,23.893,24.423,24.603,25.311,25.845,26.020,26.742,27.264,27.447,28.153,28.695,28.858];
 export const KICKS = RAW.map(x => x - 1.084);
-export const CUT = { drop: 0, bore: bar(2), pipe: bar(3), pump: bar(4), turbine: bar(5), wind: bar(6), storm: bar(7), stacks: bar(8), utube: bar(9), stars: bar(10), earth: bar(11), city: bar(12), form: bar(14) + BEAT, seal: bar(15), lock: bar(17), end: 30.7 };
+export const CUT = { rig: 0, bore: bar(2), pipe: bar(3), pump: bar(4), turbine: bar(5), wind: bar(6), storm: bar(7), stacks: bar(8), utube: bar(9), stars: bar(10), earth: bar(11), city: bar(12), form: bar(16) + BEAT, seal: bar(17), lock: bar(18) + BEAT, end: 30.7 };
 // a beat: 90 ms of attack, then a decay, so nothing ever jumps from one frame to the next
 const ATK = .09;
 export const kick = (t, decay = 9) => { let v = 0; for (const k of KICKS) { const d = t - k; if (d < -ATK) break; if (d < 1) { const x = d / ATK + 1; v = Math.max(v, d < 0 ? x * x * (3 - 2 * x) : Math.exp(-d * decay)); } } return v; };
