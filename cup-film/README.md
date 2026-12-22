@@ -18,7 +18,9 @@
 
 两台风机其实一前一后隔着一百多米，停住时间转一下就能看穿。
 
-全片由代码在浏览器里实时渲染，没有视频文件。成品是单个网页 `index.html`，双击就能看，也可以[在线看](https://liuzirui-cup-2007.github.io/Moon/cup-film/)。
+全片由代码在浏览器里实时渲染。成品是单个网页 `index.html`，双击就能看，也可以[在线看](https://liuzirui-cup-2007.github.io/Moon/cup-film/)。
+
+电脑带不动，或者想直接转发，就用渲好的视频 [`yibi-1080p60.mp4`](https://liuzirui-cup-2007.github.io/Moon/cup-film/yibi-1080p60.mp4)：1920×1080，60 帧，带音乐。
 
 ## 操作
 
