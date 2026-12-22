@@ -1,0 +1,11 @@
+// Offline render of a time range:  node tools/render.mjs OUT.mp4 WxH FPS [from] [to] [marchRes]
+// Join parts and add sound with tools/video.sh
+import { createRequire } from 'node:module'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const [out, size, fps_, a = 0, b = 30.7, res = 1] = process.argv.slice(2), [w, h] = size.split('x').map(Number), fps = +fps_, i0 = Math.round(a * fps), i1 = Math.round(b * fps);
+const br = await chromium.launch({ args: ['--use-angle=' + (process.env.ANGLE ?? 'swiftshader'), '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await br.newPage({ viewport: { width: 640, height: 360 } });
+await p.goto('file://' + path.join(path.dirname(fileURLToPath(import.meta.url)), '../index.html') + '?test'); await p.waitForFunction('window.READY||window.ERR', null, { timeout: 120000 }); const err = await p.evaluate('window.ERR'); if (err) { console.error(err); process.exit(1); }
+await p.evaluate(([r, sh]) => { for (const s of Object.values(FILM.F.S)) if (s.march) s.res = r; window.snap = (t, w, h) => { const { E, F } = FILM; E.resize(w, h); E.render(t, F.layersAt(t), F.grade(t), sh); return document.getElementById('c').toDataURL('image/jpeg', .96); }; }, [+res, .5 / fps]);
+const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(fps), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', process.env.CRF ?? '15', '-pix_fmt', 'yuv420p', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+const t0 = Date.now(); for (let i = i0; i < i1; i++) { const d = await p.evaluate(([t, w, h]) => snap(t, w, h), [i / fps, w, h]); if (!ff.stdin.write(Buffer.from(d.slice(d.indexOf(',') + 1), 'base64'))) await new Promise(r => ff.stdin.once('drain', r)); if ((i - i0) % 50 === 49) console.log(out.split('/').pop(), i - i0 + 1, '/', i1 - i0, ((Date.now() - t0) / 1000 | 0) + 's'); }
+ff.stdin.end(); await new Promise(r => ff.on('close', r)); await br.close(); console.log('done', out, ((Date.now() - t0) / 1000 | 0) + 's');

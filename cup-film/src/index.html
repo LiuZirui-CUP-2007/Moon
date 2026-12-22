@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Contains three.js, Copyright 2010-2026 three.js authors, MIT License -->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="一滴油的三十秒：浏览器实时渲染短片。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3c5 8 9 12 9 17a9 9 0 0 1-18 0c0-5 4-9 9-17z' fill='%23d9973a'/></svg>">
+<title>一滴</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#f3dcb4;font:13px/1.5 -apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+#stage{position:fixed;inset:0;margin:auto;touch-action:none;overflow:hidden;cursor:pointer;container-type:size}
+canvas{display:block;width:100%;height:100%}
+#cover{position:absolute;inset:0;display:grid;align-content:end;justify-items:center;padding-bottom:7cqh;text-align:center;transition:opacity .5s;pointer-events:none;background:linear-gradient(transparent 45%,rgba(0,0,0,.55))}
+h1{margin:0;font:400 clamp(30px,10cqh,120px)/1.1 "Songti SC","STSong","Noto Serif CJK SC",serif;letter-spacing:.42em;padding-left:.42em;color:#ffe9c4;text-shadow:0 0 42px rgba(255,158,52,.45)}
+#msg{margin:1.6cqh 0 0;color:#cfae7c;letter-spacing:.12em}
+#line{width:min(260px,46vw);height:1px;margin-top:6cqh;background:rgba(255,205,130,.18);overflow:hidden}
+#bar{height:100%;background:#ffca7a;transform:scaleX(0);transform-origin:left;transition:transform .25s}
+#go{display:none;margin-top:3.4cqh;width:clamp(46px,9cqh,84px);aspect-ratio:1;border:1px solid rgba(255,208,138,.65);border-radius:50%;place-items:center}
+#go svg{width:36%;height:36%;margin-left:6%;fill:#ffd591}
+body[data-s=idle] #line{display:none} body[data-s=idle] #go{display:grid}
+body:not([data-s=load]):not([data-s=idle]):not([data-s=fail]) #cover{opacity:0}
+body[data-s=fail] #line,body[data-s=fail] canvas{display:none}
+.hint{position:absolute;left:0;right:0;top:max(22px,env(safe-area-inset-top));text-align:center;letter-spacing:.14em;color:#ffe2b0;text-shadow:0 1px 10px #000,0 0 3px #000;opacity:0;transition:opacity .4s;pointer-events:none}
+body[data-s=still] .hint.a,body[data-s=end] .hint.b{opacity:.92}
+#ui{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:34px max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.62));transition:opacity .35s;cursor:default}
+body[data-s=load] #ui,body[data-s=idle] #ui,body[data-s=fail] #ui,body.quiet #ui{opacity:0;pointer-events:none}
+body.quiet #stage{cursor:none}
+button{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer;display:grid;place-items:center}
+button svg{width:20px;height:20px;fill:currentColor} button:hover{color:#fff}
+button:focus-visible,#seek:focus-visible{outline:1.5px solid #ffca7a;outline-offset:2px}
+#pp .p,#pp .r{display:none} body[data-s=play] #pp .p,body[data-s=return] #pp .p,body[data-s=end] #pp .r{display:block} body[data-s=play] #pp .g,body[data-s=return] #pp .g,body[data-s=end] #pp .g{display:none}
+#mu .x{display:none} #mu.off .x{display:block} #mu.off .w{display:none}
+#seek{position:relative;flex:1;height:44px;cursor:pointer;touch-action:none}
+#seek::before{content:"";position:absolute;left:0;right:0;top:21px;height:2px;background:rgba(255,214,150,.26)}
+#fill{position:absolute;left:0;right:0;top:21px;height:2px;background:#ffc873;transform:scaleX(0);transform-origin:left;box-shadow:0 0 8px rgba(255,170,70,.8)}
+#seek i{position:absolute;top:18px;width:1px;height:8px;background:rgba(255,226,180,.55)}
+#time{flex:none;min-width:84px;text-align:right;font-variant-numeric:tabular-nums;color:#e6c892}
+@media (max-width:560px){#time{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body data-s="load">
+<div id="stage"><canvas id="c" aria-label="实时渲染短片：一滴"></canvas>
+<div id="cover"><h1>一滴</h1><p id="msg">三十秒，开声音看</p><div id="line"><div id="bar"></div></div><div id="go"><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></div></div>
+<div class="hint a">时间停了。拖动环顾，点一下继续</div>
+<div class="hint b">拖动看看它，点一下重播</div>
+<div id="ui">
+<button id="pp" aria-label="播放或时停"><svg viewBox="0 0 24 24"><path class="g" d="M6 3.5l14 8.5-14 8.5z"/><path class="p" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="r" d="M12 5V1.5L6.5 6 12 10.500V7a5.500 5.500 0 1 1-5.500 5.500h-2A7.500 7.500 0 1 0 12 5z"/></svg></button>
+<div id="seek" role="slider" tabindex="0" aria-label="进度" aria-valuemin="0" aria-valuemax="30.7" aria-valuenow="0"><div id="fill"></div></div>
+<span id="time"></span>
+<button id="mu" aria-label="静音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.500v-15L7 9z"/><path class="w" d="M15 8.200v7.600a4.200 4.200 0 0 0 0-7.600zM15 3.500v2a6.800 6.800 0 0 1 0 13v2a8.800 8.800 0 0 0 0-17z"/><path class="x" d="M15.500 8.500l6 7M21.500 8.500l-6 7" stroke="currentColor" stroke-width="1.800"/></svg></button>
+<button id="fs" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
+</div></div>
+<script>/*BUNDLE*/</script></body></html>

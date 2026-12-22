@@ -1,0 +1,19 @@
+{
+  "name": "yidi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:silent": "node tools/build.mjs --silent",
+    "shot": "node tools/shot.mjs",
+    "video": "sh tools/video.sh"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "description": "一滴：浏览器实时渲染的 30 秒校徽短片"
+}
