@@ -8,15 +8,15 @@ const TAU = Math.PI * 2, circle = (r, a0, d = 1) => Array.from({ length: 721 }, 
 export const R_IN = .7243, R_OUT = .9822;
 // each stroke is drawn between two musical moments, always while something in the shot has the same shape
 export const STROKES = {
-  larc: [bar(1) + .06, bar(3), S.larc], rarc: [bar(3), bar(5) + BAR * .62, S.rarc],
+  larc: [bar(1) + .06, bar(4) - BEAT * .75, S.larc], rarc: [bar(4), bar(5) + BAR * .75, S.rarc],
   hookL: [bar(6), bar(7) + BAR * .5, S.hookL], hookU: [bar(6) + BEAT * .5, bar(7) + BAR * .62, S.hookU],
   lleg: [bar(8) + BEAT, bar(9) - .08, S.lleg], rleg: [bar(8) + BEAT, bar(9) - .08, S.rleg], base: [bar(9) + .12, bar(10) - .10, S.base],
   inner: [bar(10), bar(10) + BAR * .92, circle(R_IN, Math.PI / 2, -1)], outer: [bar(11), bar(12) + BAR * .5, circle(R_OUT, -Math.PI / 2)]
 };
 // progress leaps on each beat and coasts in between
-const step = x => { const b = Math.floor(x), f = x - b; return b + lerp(f, 1 - (1 - f) ** 3, .62); };
+const step = (x, m) => { const b = Math.floor(x), f = x - b; return b + lerp(f, 1 - (1 - f) ** 3, m); }, surge = k => k === 'rarc' ? .16 : .62; // a boat draws that one, and boats do not leap
 for (const k in STROKES) { const s = STROKES[k], [a, b, p] = s; s.beats = (b - a) / BEAT; const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); s.len = L.at(-1); s.cum = L.map(x => x / s.len); }
-export const progress = (k, t) => { const [a, b] = STROKES[k], n = STROKES[k].beats, x = clamp((t - a) / (b - a)); return x >= 1 ? 1 : step(x * n) / step(n); };
+export const progress = (k, t) => { const [a, b] = STROKES[k], n = STROKES[k].beats, x = clamp((t - a) / (b - a)); return x >= 1 ? 1 : step(x * n, surge(k)) / step(n, surge(k)); };
 export const pointAt = (k, u) => { const s = STROKES[k], p = s[2], c = s.cum; let i = 1; while (i < c.length - 1 && c[i] < u) i++; const f = clamp((u - c[i - 1]) / Math.max(1e-9, c[i] - c[i - 1])); return [lerp(p[i - 1][0], p[i][0], f), lerp(p[i - 1][1], p[i][1], f)]; };
 // when does the pen reach parameter u?  (inverse of progress, by bisection)
 export const timeAt = (k, u) => { const [a, b] = STROKES[k]; if (u <= 0) return a; if (u >= 1) return b; let lo = a, hi = b; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; progress(k, m) < u ? lo = m : hi = m; } return (lo + hi) / 2; };
@@ -30,19 +30,21 @@ const T_IN = 1.85, HH = [[T_IN, .80], [bar(3), .735], [bar(6), .72], [bar(7), .8
 const PIT = [[T_IN, 0], [bar(2) + .1, .03], [bar(3), .012], [bar(4), -.006], [bar(5), -.035], [bar(6), .0], [bar(7), .03], [bar(8), -.02], [bar(9), .02], [bar(10), 0], [bar(15), 0]];
 const YAW = [[T_IN, 0], [bar(2), .022], [bar(3), -.02], [bar(4), .02], [bar(4) + .75, .08], [bar(5), .055], [bar(5) + .8, -.08], [bar(6), .0], [bar(6) + .8, .05], [bar(7), -.05], [bar(8), .02], [bar(9) - .05, -.015], [bar(9) + .9, -.06], [bar(10), 0], [bar(15), 0]];
 // how far the time-stop orbit may swing in each world: [yaw, up, down], in radians, so nobody ends up inside a wall or under the floor
-const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.wind, [1.05, .8, .8]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [1, .9, .9]], [CUT.utube, [1.4, .9, .12]], [CUT.stars, [.9, .7, .7]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [99, [1.05, .8, .8]]];
+const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.wind, [.42, .30, .30]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [1, .9, .9]], [CUT.utube, [.9, .45, .045]], [CUT.stars, [.24, .18, .18]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [99, [1.05, .8, .8]]];
 // the one time the camera leaves its axis: back over the southern suburbs until the whole city stands on the horizon, down across the moat,
 // along the emblem's own streets (left side of the base, across the upper hook, out by the right leg) and up again.  [time, x, y, ln height, pitch]; pitch -90 looks straight down, 0 is the horizon
 const DEG = Math.PI / 180, TOP = Math.log(1.13 / TF), B = i => bar(13) + i * BEAT, FL = [
   [B(-3.15), [0, 0, TOP, -90]], [B(-1.9), [0, -.98, Math.log(2.95), -72]], [B(-.7), [-.02, -1.78, Math.log(1.95), -47.5]], [B(.6), [-.05, -2.02, Math.log(.98), -26]], [B(1.9), [-.085, -1.66, Math.log(.40), -14.5]],
   [B(3), [-.105, -1.24, Math.log(.135), -8.5]], [B(4), [-.11, -.88, Math.log(.047), -5]], [B(5), [-.11, -.56, Math.log(.043), -5]], [B(6), [-.11, -.25, Math.log(.041), -5.5]], [B(7), [-.102, .02, Math.log(.039), -5.5]], [B(8), [-.022, .215, Math.log(.040), -5.5]],
   [B(9), [.086, .365, Math.log(.043), -5]], [B(10), [.114, .59, Math.log(.047), -4.5]], [B(10.9), [.114, .775, Math.log(.105), -14]], [B(11.7), [.112, .83, Math.log(.36), -56]], [B(12.5), [.10, .70, Math.log(.95), -97]], [B(13.4), [.06, .37, Math.log(1.78), -103]], [B(14.6), [.018, .08, Math.log(2.65), -92]], [B(15.8), [0, 0, TOP, -90]]];
-// the opening: level with the crown of the derrick, over the top, and down the inside of it to the rotary table
-const OP = [[0, [.0, -8.7, Math.log(10.9), -9]], [.36, [0, -7.5, Math.log(11.8), -14]], [.74, [-.01, -3.1, Math.log(14.4), -49]], [1.02, [.015, -.10, Math.log(13.3), -87.5]], [1.22, [.02, .0, Math.log(9.0), -90]], [1.42, [.01, 0, Math.log(4.3), -90]], [1.62, [0, 0, Math.log(2.45), -90]], [T_IN, [0, 0, Math.log(.80 / TF), -90]]];
+// the opening: three kilometres out over the dunes, up and over, and straight down onto the one light, through the crown of the derrick to its rotary table
+const OP = [[0, [30, -660, Math.log(96), 6.2]], [.42, [26, -605, Math.log(112), 4.6]], [.68, [16, -400, Math.log(150), -15]], [.90, [5, -130, Math.log(128), -58]], [1.06, [.7, -17, Math.log(66), -82.5]], [1.15, [.25, -4.2, Math.log(35), -88]], [1.24, [.06, -.55, Math.log(17.8), -89.7]], [1.33, [.02, -.04, Math.log(9.4), -90]], [1.42, [.01, 0, Math.log(5.2), -90]], [1.62, [0, 0, Math.log(2.55), -90]], [T_IN, [0, 0, Math.log(.80 / TF), -90]]];
 function opening(t) {
   const [x, y, lz, pt] = key(OP, t), p = pt * DEG, s = Math.sin(p), c = Math.cos(p), z = Math.exp(lz), L = lerp(Math.hypot(y, .6), z, ss(-55, -88, pt)), dir = new THREE.Vector3(0, c, s), pos = new THREE.Vector3(x, y, z);
-  return { pos, tar: pos.clone().addScaledVector(dir, L), up: new THREE.Vector3(0, -s, c), roll: .10 * ss(.35, .8, t) * (1 - ss(.9, 1.7, t)), fov: FOV + 14 * ss(.45, .95, t) * (1 - ss(1.2, 1.75, t)), dist: L, near: .05, far: 40, lim: 1, caps: t < .6 ? [.8, .25, .2] : [.12, .1, .1] };
+  return { pos, tar: pos.clone().addScaledVector(dir, L), up: new THREE.Vector3(0, -s, c), roll: .10 * ss(.35, .8, t) * (1 - ss(.9, 1.7, t)), fov: FOV + 13 * (1 - ss(1.15, 1.75, t)), dist: L, near: .05, far: 40, lim: 1, caps: t < .6 ? [.5, .14, .015] : [.12, .08, .02] };
 }
+// then the fall goes on through the open table: how far above the drill floor the camera still is, 1 = where it hovers, 0 = level with the hole
+export const WELL = .22, dive = t => Math.max(1e-3, 1 - clamp((t - 1.88) / (CUT.bore + .05 - 1.88)) ** 2.5);
 export const FLY = [FL[0][0], FL.at(-1)[0]];
 const onStreet = t => ss(B(1), B(4), t) * (1 - ss(B(10.4), B(11.8), t)), heading = t => { const w = onStreet(t); if (!w) return 0; const a = key(FL, t + .10), b = key(FL, t - .02); return Math.atan2(a[0] - b[0], a[1] - b[1]) * w; };
 export const flightAt = t => { const q = key(FL, t); return [q[0], q[1], Math.exp(q[2])]; };

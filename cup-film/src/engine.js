@@ -70,7 +70,9 @@ export class Engine {
     float seed(vec2 s){float r=length(s);if(shape==2)return abs(r-ring);float out_=max(r-.5,0.);if(shape==0)return max(min(abs(length(s-c8.xy)-r8),abs(length(s-c8.zw)-r8)),out_);
       vec2 u=s/1.5+.5;float q=texture(tC,clamp(u,.002,.998)).r;return max(q*q*.6,out_);}
     void main(){if(shape==3){float a=k*k*(3.-2.*k);o=vec4(mix(texture(tA,vUv).rgb,texture(tB,vUv).rgb,a),1.);return;}
-      vec4 w=iVP*vec4(vUv*2.-1.,1.,1.);vec3 rd=w.xyz/w.w-eye;vec2 s=(eye-rd*(eye.z/min(rd.z,-1e-3))).xy;float d=seed(s)+(n3(vec3(s*2.6,uTime*1.3))-.5)*.16*far+(n3(vec3(s*7.,uTime*1.7+9.))-.5)*.05*far;
+      vec4 w=iVP*vec4(vUv*2.-1.,1.,1.);vec3 rd=w.xyz/w.w-eye;vec2 s=(eye-rd*(eye.z/min(rd.z,-1e-3))).xy;
+      if(shape==4){float m=smoothstep(ring,ring*(1.-far),length(s-c8.xy))*k;vec3 A=texture(tA,vUv).rgb,B=texture(tB,vUv).rgb;vec3 c=mix(A/(1.+A),B/(1.+B),m);o=vec4(c/max(1.-c,1e-3),1.);return;} // the next world is what lies below a real hole
+      float d=seed(s)+(n3(vec3(s*2.6,uTime*1.3))-.5)*.16*far+(n3(vec3(s*7.,uTime*1.7+9.))-.5)*.05*far;
       float W=.55*far,x=clamp(((far+W)*1.08*pow(k,1.7)-d)/W,0.,1.);float m=x*x*x*(x*(x*6.-15.)+10.),e=4.*m*(1.-m);
       vec2 dir=(vUv-.5)*e;vec3 A=texture(tA,vUv-dir*.030*m).rgb,B=texture(tB,vUv+dir*.022*(1.-m)).rgb;
       // blend in a log-ish space: bright worlds do not wash over dark ones halfway
@@ -150,7 +152,7 @@ export class Engine {
   develop(L, t, shutter, out, two) {
     const s = L.s, { rt, c } = this.drawScene(s, L.T, t, two), cam = this.cam;
     this.setCam(this.prevCam, s.camera(L.T - shutter), this.orbit);
-    const M = this.pMB.uniforms, useAO = !s.march && s.ao && this.quality !== 'low';
+    const M = this.pMB.uniforms, useAO = s.ao && this.quality !== 'low';
     if (useAO) {
       const A = this.pAO.uniforms; A.tB.value = rt.depthTexture; A.px.value.set(1 / this.w, 1 / this.h); A.iP.value.copy(cam.projectionMatrixInverse); A.Pm.value.copy(cam.projectionMatrix); A.rad.value = s.ao; this.blit(this.pAO, this.ao);
       const B = this.pAOb.uniforms; B.tB.value = rt.depthTexture; B.px.value.set(2 / this.w, 2 / this.h); B.tA.value = this.ao.texture; B.dir.value.set(1, 0); this.blit(this.pAOb, this.ao2); B.tA.value = this.ao2.texture; B.dir.value.set(0, 1); this.blit(this.pAOb, this.ao); M.tC.value = this.ao.texture;
@@ -168,7 +170,8 @@ export class Engine {
     if (b) {
       this.develop(b, t, shutter, this.mb2, two); const q = this.overlay.camera(t), U = this.pBlend.uniforms, X = this.blend; this.setCam(this.ocam, q, null);
       const hh = q.dist * Math.tan(q.fov * Math.PI / 360), corner = Math.hypot(hh, hh * this.ocam.aspect); this.setCam(this.ocam, q, this.orbit);
-      U.tA.value = this.mb.texture; U.tB.value = this.mb2.texture; U.tC.value = X.map; U.uTime.value = t; U.k.value = b.k; U.shape.value = { eight: 0, strokes: 1, inner: 2, outer: 2, fade: 3 }[b.shape]; U.ring.value = b.shape === 'inner' ? X.rIn : X.rOut; U.far.value = U.shape.value === 2 ? Math.max(U.ring.value, corner - U.ring.value) : corner - .5;
+      U.tA.value = this.mb.texture; U.tB.value = this.mb2.texture; U.tC.value = X.map; U.uTime.value = t; U.k.value = b.k; U.shape.value = { eight: 0, strokes: 1, inner: 2, outer: 2, fade: 3, well: 4 }[b.shape]; U.ring.value = b.shape === 'inner' ? X.rIn : X.rOut; U.far.value = U.shape.value === 2 ? Math.max(U.ring.value, corner - U.ring.value) : corner - .5;
+      if (b.shape === 'well') { U.ring.value = b.hole; U.k.value = b.on; U.far.value = .02 + .05 * b.k; }
       U.c8.value.set(...X.cl, ...X.cr); U.r8.value = X.rr; U.eye.value.copy(this.ocam.position); U.iVP.value.multiplyMatrices(this.ocam.projectionMatrix, this.ocam.matrixWorldInverse).invert(); this.blit(this.pBlend, this.mix); pic = this.mix;
     }
     // the emblem line: its own world, laid over the graded-to-be picture after blur so it never smears

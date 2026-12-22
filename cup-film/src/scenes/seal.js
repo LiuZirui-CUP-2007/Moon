@@ -6,7 +6,7 @@ import { sparks } from '../sparks.js';
 import { rig } from '../path.js';
 import { tex } from '../assets.js';
 import tagline from '../../assets/tagline.json'; import bevel from '../../assets/bevel.jpg'; import bevelw from '../../assets/bevelw.jpg';
-const TAU = Math.PI * 2, LK = CUT.lock - CUT.seal, W1 = LK + 1.85; // the move to the lock-up, and the moment all the lettering is there
+const TAU = Math.PI * 2, LK = CUT.lock - CUT.seal, W1 = LK + 3.1; // the move to the lock-up, and the moment all the lettering is there
 export const HH = 2.78, OX = 3.03, WX = 4.23, WY = .31, WS = 5.67 / 2;
 export async function sealScene(E, A) {
   const mip = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 16 }, [nB, nW] = await Promise.all([tex(bevel, mip), tex(bevelw, mip)]);
@@ -61,7 +61,7 @@ export async function sealScene(E, A) {
       const wait = .05 + .95 * ss(-.17, .02, T); T = Math.max(T, 0); // it cools into view over the city, and only lights up on the hit
       for (const s of [boom, float_]) s.material.uniforms.t.value = T; boom.visible = T < 3.4;
       shock.material.uniforms.t.value = T; shock.visible = T > 0 && T < 1.6; heat.intensity = 70 * wait * Math.exp(-T * 3.2); for (const m of [gold, goldN]) { m.emissive.setRGB(1, .42, .10); m.emissiveIntensity = 2.6 * wait * Math.exp(-T * 4.2); }
-      shown[0].value = ss(LK + .28, LK + 1.20, T); shown[1].value = ss(LK + .58, LK + 1.45, T); shown[2].value = ss(LK + .92, W1, T); wg.visible = T > LK + .28;
+      shown[0].value = ss(LK, LK + 2.3, T) ** 2; shown[1].value = ss(LK + .6, LK + 2.7, T) ** 2; shown[2].value = ss(LK + 1.0, W1, T) ** 2; wg.visible = T > LK; // squared, because the eye reads light on a curve
       const sweep = key([[0, -.9], [LK * .5, .25], [LK, .55], [LK + 1.2, .10], [W1 + .1, -.42], [W1 + 1.7, .62], [W1 + 3.5, .74]], T); const idle = .30 * Math.sin((T - W1 - 3.5) * .55) * ss(W1 + 3.5, W1 + 6, T); scene.environmentRotation.set(sweep * .35, sweep + idle, 0);
       const lk = ss(LK - .3, LK + .8, T); lac.envMapIntensity = lerp(1, .42, lk); lac.emissive.setRGB(.20, .006, .010); lac.emissiveIntensity = .55 * lk; prog.uG.value = lerp(-1.6, 1.7, clamp((T - W1 - .45) / 1.25)); scene.environmentIntensity = lerp(1, 1.45, lk) + .22 * ss(LK * .45, LK * .8, T) * (1 - lk); for (const m of [gold, goldN]) m.emissiveIntensity += .075 * lk + .03 * ss(.8, 1.6, T) * (1 - lk); for (const m of wMats) m.envMapRotation.set(0, sweep * .8 + idle, 0); prog.uBx.value = lerp(0, OX, ss(LK - .4, LK + .7, T));
     },

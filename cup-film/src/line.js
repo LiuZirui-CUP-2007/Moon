@@ -47,7 +47,7 @@ export function buildLine(E, A, sealCam) {
   const tips = [0, 1].map(() => { const a = glow(.34, [3.4, 1.9, .66]); a.material.depthTest = false; a.renderOrder = 4; scene.add(a); return a; });
   const N = 5200, R = rng(12), ks = Object.keys(STROKES), tot = ks.reduce((s, k) => s + STROKES[k].len, 0);
   const sp = sparks(N, `float u=t-b.w;float life=.25+a.z*a.z*.95;if(u<0.||u>life)return vec4(0.);vec3 d=vec3(a.x-.5,a.y-.42,b.x-.35);d=normalize(d)*(.16+.75*a.w*a.w);vec3 p=vec3(b.y,b.z,.004)+d*(1.-exp(-4.*u))/4.+vec3(0.,-.16*u*u,0.);col=mix(vec3(1.,.80,.50),vec3(1.,.40,.09),clamp(u*2.6,0.,1.))*(11.*exp(-u*4.2));size=.35+a.w*.75;return vec4(p,smoothstep(life,life*.35,u));`, { width: .0026, streak: .02, seed: 6, maxLen: .3, depthTest: false });
-  { const b = sp.geometry.attributes.b.array; for (let i = 0; i < N; i++) { let x = R() * tot, k = ks[0]; for (const j of ks) { if (x < STROKES[j].len) { k = j; break; } x -= STROKES[j].len; } const f = x / STROKES[k].len, p = pointAt(k, f); b[i * 4 + 1] = p[0]; b[i * 4 + 2] = p[1]; b[i * 4 + 3] = timeAt(k, f); } } sp.renderOrder = 3; scene.add(sp);
+  { const b = sp.geometry.attributes.b.array; for (let i = 0; i < N; i++) { let x = R() * tot, k = ks[0]; for (const j of ks) { if (x < STROKES[j].len) { k = j; break; } x -= STROKES[j].len; } const f = x / STROKES[k].len, p = pointAt(k, f); b[i * 4 + 1] = p[0]; b[i * 4 + 2] = p[1]; b[i * 4 + 3] = k === 'rarc' ? 1e3 : timeAt(k, f); } } sp.renderOrder = 3; scene.add(sp);
   // light adds colour but never coverage, or the sprites would punch dark squares into the picture
   for (const o of [...tips, sp]) Object.assign(o.material, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   return {
@@ -58,7 +58,7 @@ export function buildLine(E, A, sealCam) {
       const vis = t > CUT.city && t < CUT.seal ? ss(.45, 1.5, c.pos.z) : 1; if (vis <= 0) return false; sp.visible = vis === 1; U.al.value = vis * (1 - ss(.02, .42, t - CUT.seal)); U.t.value = t; U.px.value = 2 * Math.tan(c.fov * Math.PI / 360) * c.dist / eng.h; U.pul.value = kick(t, 8);
       // over the city the line steps back a little, until it starts to grow
       const city = ss(CUT.city, CUT.city + .4, t) * (1 - ss(CUT.form - .3, CUT.form, t)), g = swell(t); D.value = g; fill.visible = g > 0; UP.value = t > CUT.seal - 1 ? rise(t) - .06 : 0; text.position.z = UP.value * .032; U.dim.value = 1 - .25 * city; U.k.value = vis * (1 - ss(.55, .95, g)); U.grow.value = .010 * g; sp.material.uniforms.t.value = t;
-      const h = heads(t); tips.forEach((o, i) => { o.visible = !!h[i]; if (h[i]) { o.position.set(h[i][0], h[i][1], .002); o.material.uniforms.k.value = 1 + .5 * kick(t, 9); } }); return true;
+      const h = heads(t); tips.forEach((o, i) => { o.visible = !!h[i]; if (h[i]) { o.position.set(h[i][0], h[i][1], .002); o.material.uniforms.k.value = h[i][2] === 'rarc' ? .10 : 1 + .5 * kick(t, 9); } }); return true;
     }
   };
 }

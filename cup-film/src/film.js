@@ -1,25 +1,25 @@
 import { BLEND, CUT, bar, clamp, kick, ss } from './timeline.js';
-import { CL, CR, RR, R_IN, R_OUT } from './path.js';
+import { CL, CR, RR, R_IN, R_OUT, WELL, dive } from './path.js';
 import { derrickScene } from './scenes/derrick.js';
-import { tunnelScene } from './scenes/tunnel.js';
-import { pumpScene, turbineScene } from './scenes/machine.js';
+import { coreScene } from './scenes/core.js';
+import { tideScene } from './scenes/tide.js';
 import { windScene } from './scenes/wind.js';
 import { stormScene } from './scenes/storm.js';
-import { stacksScene } from './scenes/stacks.js';
-import { utubeScene } from './scenes/utube.js';
+import { seaScene } from './scenes/sea.js';
+import { riverScene } from './scenes/river.js';
 import { starsScene } from './scenes/stars.js';
 import { earthScene } from './scenes/earth.js';
 import { cityScene } from './scenes/city.js';
 import { sealScene } from './scenes/seal.js';
 import { buildLine } from './line.js';
 export async function buildFilm(E, A, progress = async () => { }) {
-  const S = {}, defs = [['derrick', derrickScene, CUT.rig], ['tunnel', tunnelScene, CUT.bore], ['pump', pumpScene, CUT.pump], ['turbine', turbineScene, CUT.turbine], ['wind', windScene, CUT.wind], ['storm', stormScene, CUT.storm], ['stacks', stacksScene, CUT.stacks], ['utube', utubeScene, CUT.utube], ['stars', starsScene, CUT.stars], ['earth', earthScene, CUT.earth], ['city', cityScene, CUT.city], ['seal', sealScene, CUT.seal]];
+  const S = {}, defs = [['derrick', derrickScene, CUT.rig], ['core', coreScene, CUT.core], ['tide', tideScene, CUT.tide], ['wind', windScene, CUT.wind], ['storm', stormScene, CUT.storm], ['sea', seaScene, CUT.stacks], ['river', riverScene, CUT.utube], ['stars', starsScene, CUT.stars], ['earth', earthScene, CUT.earth], ['city', cityScene, CUT.city], ['seal', sealScene, CUT.seal]];
   for (const [k, f] of defs) { S[k] = await f(E, A); await progress(k); }
   E.overlay = buildLine(E, A, T => S.seal.camera(T));
   E.blend = { map: A.pathd, cl: CL, cr: CR, rr: RR, rIn: R_IN, rOut: R_OUT };
   const at = (i, t) => ({ s: S[defs[i][0]], T: t - defs[i][2], name: defs[i][0] });
   const layersAt = t => {
-    for (const [c, a, b, shape] of BLEND) if (t > c - a && t < c + b) { const i = defs.findIndex(d => d[2] === c); return [at(i - 1, t), { ...at(i, t), k: (t - c + a) / (a + b), shape }]; }
+    for (const [c, a, b, shape] of BLEND) if (t > c - a && t < c + b) { const i = defs.findIndex(d => d[2] === c); return [at(i - 1, t), { ...at(i, t), k: (t - c + a) / (a + b), shape, ...(shape === 'well' ? { hole: WELL * .985 / dive(t), on: ss(c - a, c - a + .42, t) } : {}) }]; }
     let i = defs.length - 1; while (i && defs[i][2] > t) i--; return [at(i, t)];
   };
   const grade = (t, hold) => {
