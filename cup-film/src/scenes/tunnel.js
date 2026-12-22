@@ -65,7 +65,7 @@ void main(){
         float rough=.030+.050*br*br;vec3 F0=vec3(.40,.47,.56);float fr=pow(1.-max(dot(n,-rd),0.),5.);
         col=pipeEnv(p+n*.01,reflect(rd,nb),rough)*mix(F0,vec3(1.),fr)*ao;
         col+=F0*GOLD*max(dot(n,l),0.)*at*.35*ao;
-        float aw=.004*t;float lamp=smoothstep(.034+aw,.024-min(aw,.02),abs(c))*(.030/(.030+aw*.5))*ringOn(p.z);col+=vec3(1.,.72,.40)*lamp*(9.+34.*uPulse);
+        float aw=.004*t;float lamp=smoothstep(.034+aw,.024-min(aw,.02),abs(c))*(.030/(.030+aw*.5))*ringOn(p.z);col+=vec3(1.,.72,.40)*lamp*(10.+9.*uPulse);
         col*=.75+.5*br;
       }
       col+=mix(vec3(.9,.42,.13),vec3(.55,.40,.26),step(uZs,p.z))*lineGlow(p.xy/KS,(uTr-p.z)/KS)*(.35+.65*ao)*(.10+.9*sat(.5+n.z*-.5+.5));

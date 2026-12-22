@@ -10,7 +10,7 @@ export const R_IN = .7243, R_OUT = .9822;
 export const STROKES = {
   larc: [bar(1) + .06, bar(3), S.larc], rarc: [bar(3), bar(5) + BAR * .62, S.rarc],
   hookL: [bar(6), bar(7) + BAR * .5, S.hookL], hookU: [bar(6) + BEAT * .5, bar(7) + BAR * .62, S.hookU],
-  lleg: [bar(8), bar(8) + BAR * .75, S.lleg], rleg: [bar(8), bar(8) + BAR * .75, S.rleg], base: [bar(9), bar(9) + BAR * .8, S.base],
+  lleg: [bar(8) + BEAT, bar(9) - .08, S.lleg], rleg: [bar(8) + BEAT, bar(9) - .08, S.rleg], base: [bar(9) + .12, bar(10) - .10, S.base],
   inner: [bar(10), bar(10) + BAR * .92, circle(R_IN, Math.PI / 2, -1)], outer: [bar(11), bar(12) + BAR * .8, circle(R_OUT, -Math.PI / 2)]
 };
 // progress leaps on each beat and coasts in between
@@ -26,11 +26,11 @@ export const headLight = (t, out = new THREE.Vector3()) => { const at = t => { c
 
 // ---------- the camera: one move from the first drop to the finished emblem, always centred
 export const FOV = 40; const TF = Math.tan(FOV * Math.PI / 360);
-const HH = [[0, 1.12], [.75, .98], [bar(1), .80], [bar(3), .735], [bar(6), .70], [bar(8), .755], [bar(9), .745], [bar(10), .80], [bar(11), 1.02], [bar(11) + BAR * .6, 1.115], [bar(13), 1.13], [bar(14) - .2, 1.0], [bar(14) + BEAT, 1.13], [bar(15), 1.13]];
+const HH = [[0, 1.12], [.75, .98], [bar(1), .80], [bar(3), .735], [bar(6), .72], [bar(7), .80], [bar(8), 1.08], [bar(8) + BAR * .6, 1.14], [bar(9) + .3, 1.05], [bar(10), .99], [bar(11), 1.04], [bar(11) + BAR * .6, 1.115], [bar(13), 1.13], [bar(14) - .2, 1.0], [bar(14) + BEAT, 1.13], [bar(15), 1.13]];
 const PIT = [[0, .15], [bar(1), .17], [bar(2) - .05, .06], [bar(3), .012], [bar(4), -.006], [bar(5), -.035], [bar(6), .0], [bar(7), .03], [bar(8), -.02], [bar(9), .02], [bar(10), 0], [bar(13) - .35, 0], [bar(13), -.05], [bar(14) - .35, -.86], [bar(14) + BEAT, 0], [bar(15), 0]];
 const YAW = [[0, -.05], [bar(1), .03], [bar(2), .022], [bar(3), -.02], [bar(4), .02], [bar(4) + .75, .08], [bar(5), .055], [bar(5) + .8, -.08], [bar(6), .0], [bar(6) + .8, .05], [bar(7), -.05], [bar(8), .02], [bar(9) - .05, -.015], [bar(9) + .9, -.06], [bar(10), 0], [bar(13) - .35, 0], [bar(13), .015], [bar(14) - .35, .24], [bar(14) + BEAT, 0], [bar(15), 0]];
 // how far the time-stop orbit may swing in each world: [yaw, up, down], in radians, so nobody ends up inside a wall or under the floor
-const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.fire, [1.05, .8, .8]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [1, .9, .9]], [CUT.utube, [1.4, .9, .12]], [CUT.stars, [.9, .7, .7]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [CUT.form, [1.2, .8, .42]], [99, [1.05, .8, .8]]];
+const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.wind, [1.05, .8, .8]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [1, .9, .9]], [CUT.utube, [1.4, .9, .12]], [CUT.stars, [.9, .7, .7]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [CUT.form, [1.2, .8, .42]], [99, [1.05, .8, .8]]];
 export function rig(t) {
   const d = key(HH, t) * (1 - .016 * kick(t, 7) * (t > bar(2) && t < CUT.form)) / TF, p = key(PIT, t), y = key(YAW, t);
   return { pos: new THREE.Vector3(Math.sin(y) * Math.cos(p) * d, Math.sin(p) * d, Math.cos(y) * Math.cos(p) * d), tar: new THREE.Vector3(0, 0, 0), up: new THREE.Vector3(0, 1, 0), fov: FOV, dist: d, near: .05, far: 40, lim: 1, caps: CAPS.find(c => t < c[0])[1] };

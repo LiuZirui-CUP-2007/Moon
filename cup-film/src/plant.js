@@ -4,7 +4,7 @@ import { mergeGeometries } from './lib.js';
 const TAU = Math.PI * 2;
 export function toShapes(list) { return list.map(cs => { const s = new THREE.Shape(cs[0].map(p => new THREE.Vector2(p[0], p[1]))); for (const h of cs.slice(1)) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1])))); return s; }); }
 export const ringShape = ([a, b]) => { const s = new THREE.Shape(); s.absarc(0, 0, a, 0, TAU, false); const h = new THREE.Path(); h.absarc(0, 0, b, 0, TAU, true); s.holes.push(h); return s; };
-export const ONF = `uniform float uS,uS2,uKill,uFar;float onf(float s){float d=s<1.5?uS-s:uS2-(s-2.);float w=s<1.5?.012:.03;return smoothstep(0.,w,d)*(1.+2.6*exp(-max(d,0.)*(s<1.5?34.:16.)))*uKill;}`;
+export const ONF = `uniform float uS,uS2,uKill,uFar;float onf(float s){float d=s<1.5?uS-s:uS2-(s-2.);float w=s<1.5?.06:.05;return smoothstep(0.,w,d)*(1.+2.6*exp(-max(d,0.)*(s<1.5?34.:16.)))*uKill;}`;
 export function plantGeos() {
   // ---- unit geometries (base at y=0)
   const nn = g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; };

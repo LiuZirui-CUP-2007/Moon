@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { BAR, BEAT, bar, key, ss, sss, lerp, clamp, outExp } from '../timeline.js';
 import { V3, rng, studio, basic, glow, lathe, canvasTex, mergeGeometries, toCreasedNormals, slab } from '../lib.js';
 import { toShapes } from '../plant.js';
-import { sparks } from './fire.js';
+import { sparks } from '../sparks.js';
 import { tex } from '../assets.js';
-import bevel from '../../assets/bevel.jpg'; import bevelw from '../../assets/bevelw.jpg';
+import tagline from '../../assets/tagline.json'; import bevel from '../../assets/bevel.jpg'; import bevelw from '../../assets/bevelw.jpg';
 const TAU = Math.PI * 2, LK = 2 * BAR; // lock-up begins two bars after the hit
-const W0 = LK + .10, W1 = LK + 3.25;    // calligraphy is written between these
-export const HH = 2.78, OX = 3.03, WX = 4.23, WY = .165, WS = 5.67 / 2;
+const W0 = LK + .10, W1 = LK + 2.85;    // calligraphy is written between these
+export const HH = 2.78, OX = 3.03, WX = 4.23, WY = .31, WS = 5.67 / 2;
 export async function sealScene(E, A) {
   const mip = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 16 }, [nB, nW] = await Promise.all([tex(bevel, mip), tex(bevelw, mip)]);
   const scene = new THREE.Scene(), S = A.seal;
@@ -28,10 +28,10 @@ export async function sealScene(E, A) {
   const disc = new THREE.CircleGeometry(.985, 200); lac.envMap = scene.environment; lac.envMapRotation = scene.environmentRotation = new THREE.Euler(); mesh(disc, lac, 0);
 
   // ---- calligraphy, revealed in stroke order
-  const prog = { uP: { value: 0 }, tO: { value: A.order }, uX: { value: -9 }, uG: { value: -9 } };
+  const prog = { uP: { value: 0 }, tO: { value: A.order }, uX: { value: -9 }, uX2: { value: -9 }, uG: { value: -9 } };
   const reveal = (m, mode) => { m.customProgramCacheKey = () => 'reveal' + mode; m.onBeforeCompile = s => { Object.assign(s.uniforms, prog); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=position.xy;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;uniform sampler2D tO;uniform float uP,uX,uG;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.72,.36)*1.5*exp(-pow((vQ.x+vQ.y*.45-uG)*8.,2.));').replace('#include <emissivemap_fragment>', mode ? `#include <emissivemap_fragment>
-      float k=uX-vQ.x;if(k<0.)discard;totalEmissiveRadiance+=vec3(1.,.52,.16)*4.*exp(-k*7.);` : `#include <emissivemap_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vQ;uniform sampler2D tO;uniform float uP,uX,uX2,uG;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.72,.36)*1.5*exp(-pow((vQ.x+vQ.y*.45-uG)*8.,2.));').replace('#include <emissivemap_fragment>', mode ? `#include <emissivemap_fragment>
+      float k=${mode === 2 ? 'uX2' : 'uX'}-vQ.x;if(k<0.)discard;totalEmissiveRadiance+=vec3(1.,.52,.16)*4.*exp(-k*7.);` : `#include <emissivemap_fragment>
       vec2 u=vec2(vQ.x*.5+.5,vQ.y/${(S.word.aspect * 2).toFixed(5)}+.5);vec4 o=texture2D(tO,u);float tm=(o.r*65280.+o.g*255.)/65535.;float k=uP-tm;if(k<0.)discard;totalEmissiveRadiance+=vec3(1.,.42,.10)*9.*exp(-k*34.)+vec3(1.,.70,.4)*16.*exp(-k*150.);`); }; return m; };
   const wg = new THREE.Group(); wg.position.set(WX, WY, .0); wg.scale.setScalar(WS); scene.add(wg);
   // the lettering is seen dead-on, so it gets its own softbox wall behind the camera instead of the hero set's dark gaps
@@ -40,6 +40,8 @@ export async function sealScene(E, A) {
   const wN = wGold.clone(); wN.normalMap = nW; const [wc, ww] = slab(toShapes(S.word.chars.flat()), .03, 1, S.word.aspect);
   for (const o of [mesh(wc, reveal(wN, 0), 0, wg), mesh(ww, reveal(wGold.clone(), 0), 0, wg)]) o.castShadow = o.receiveShadow = false;
   for (const g of slab(toShapes(S.wordEn.flat()), .012)) { const o = mesh(g, reveal(wGold.clone(), 1), 0, wg); o.scale.setScalar(1.02); o.position.set(.0, -.305, 0); o.castShadow = o.receiveShadow = false; }
+  // the line under the name
+  for (const g of slab(toShapes(tagline.flat()), .010)) { const o = mesh(g, reveal(wGold.clone(), 2), 0, wg); o.position.set(0, -.432, 0); o.castShadow = o.receiveShadow = false; }
   const wMats = []; wg.traverse(o => { if (o.isMesh) { o.material.envMapRotation = new THREE.Euler(); wMats.push(o.material); } });
   // pen tip
   const tip = glow(.95, [4.6, 2.5, .8]), tipL = new THREE.PointLight(0xffa850, 0, 5, 2); scene.add(tip, tipL);
@@ -64,15 +66,16 @@ export async function sealScene(E, A) {
   return {
     name: 'seal', scene, ao: .55, bg: 0x030203,
     update(T, t) {
+      T = Math.max(T, 0);
       for (const s of [boom, dust, float_]) s.material.uniforms.t.value = T; boom.visible = T < 3.4; dust.visible = T > LK && T < W1 + 1.4;
-      shock.material.uniforms.t.value = T; shock.visible = T < 1.6; heat.intensity = 70 * Math.exp(-T * 3.2); for (const m of [gold, goldN]) { m.emissive.setRGB(1, .42, .10); m.emissiveIntensity = 2.6 * Math.exp(-T * 4.2); }
-      const p = pOf(T); prog.uP.value = p * 1.01 + Math.max(0, T - W1) * .5; wg.visible = T > W0 - .02; prog.uX.value = lerp(-1.05, 1.6, ss(W1 - 1.0, W1 + .25, T));
+      shock.material.uniforms.t.value = T; shock.visible = T > 0 && T < 1.6; heat.intensity = 70 * Math.exp(-T * 3.2); for (const m of [gold, goldN]) { m.emissive.setRGB(1, .42, .10); m.emissiveIntensity = 2.6 * Math.exp(-T * 4.2); }
+      const p = pOf(T); prog.uP.value = p * 1.01 + Math.max(0, T - W1) * .5; wg.visible = T > W0 - .02; prog.uX.value = lerp(-1.05, 1.6, ss(W1 - 1.0, W1 + .25, T)); prog.uX2.value = lerp(-1.1, 1.7, ss(W1 - .25, W1 + 1.05, T));
       const [x, y] = tipAt(p); tip.position.set(WX + x * WS, WY + y * WS, .16); const on = T > W0 && T < W1 + .1 ? 1 : 0; tip.visible = !!on; tip.material.uniforms.k.value = on; tipL.position.copy(tip.position).z = .6; tipL.intensity = on * 5;
       const sweep = key([[0, -.9], [BAR, .25], [LK, .55], [LK + 1.2, .10], [W1 + .1, -.42], [W1 + 1.7, .62], [W1 + 3.5, .74]], T); const idle = .30 * Math.sin((T - W1 - 3.5) * .55) * ss(W1 + 3.5, W1 + 6, T); scene.environmentRotation.set(sweep * .35, sweep + idle, 0);
       const lk = ss(LK - .3, LK + .8, T); lac.envMapIntensity = lerp(1, .42, lk); lac.emissive.setRGB(.20, .006, .010); lac.emissiveIntensity = .55 * lk; prog.uG.value = lerp(-1.6, 1.7, clamp((T - W1 - .45) / 1.25)); scene.environmentIntensity = lerp(1, 1.45, lk) + .22 * ss(BAR * .9, BAR * 1.6, T) * (1 - lk); for (const m of [gold, goldN]) m.emissiveIntensity += .075 * lk + .03 * ss(.8, 1.6, T) * (1 - lk); for (const m of wMats) m.envMapRotation.set(0, sweep * .8 + idle, 0); back.material.uniforms.x.value = lerp(0, OX, ss(LK - .4, LK + .7, T));
     },
     camera(T) {
-      const sh = Math.exp(-Math.max(T, 0) * 6) * .05, shx = Math.sin(T * 71) * sh, shy = Math.sin(T * 93 + 1) * sh;
+      const sh = Math.exp(-Math.max(T, 0) * 6) * .014, shx = Math.sin(T * 71) * sh, shy = Math.sin(T * 93 + 1) * sh;
       const yaw = key([[0, 0], [.35, .10], [BAR * .9, .70], [BAR * 1.5, .34], [LK + .45, 0]], T), pit = key([[0, 0], [.35, -.10], [BAR * .9, -.52], [BAR * 1.5, -.16], [LK + .45, 0]], T), d = key([[0, D0], [.16, D0 * .90], [BAR * .9, 2.5], [BAR * 1.55, 3.1], [LK + .75, HH / Math.tan(15 * Math.PI / 180)]], T) * (1 - .035 * ss(LK + .7, W1 + 4, T));
       const mv = sss(LK - .55, LK + .75, T), tx = lerp(0, OX, mv) + shx, ty = shy; const fov = lerp(40, 30, ss(.2, LK + .5, T));
       const dir = V3(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit));

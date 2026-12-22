@@ -77,7 +77,7 @@ void main(){
   vec3 ro=uCam,rd=rayDir();float t=0.,d=0.;bool hit=false;float tau=uT-uTI;
   float tp=rd.y<0.?(ro.y-0.0)/-rd.y:60.;float tmax=min(tp*1.35+1.2,40.);
   for(int i=0;i<150;i++){d=map(ro+rd*t);if(d<.0006*(1.+t)){hit=true;break;}t+=d;if(t>tmax)break;}
-  vec3 L=lpos();float imp=tau>0.?exp(-tau*2.2):0.;float gl=tau<0.?mix(2.2,5.,smoothstep(.6,1.4,uT)):4.2+20.*imp;
+  vec3 L=lpos();float imp=tau>0.?exp(-tau*2.2)*smoothstep(-.02,.16,tau):0.;float gl=tau<0.?mix(2.2,5.,smoothstep(.6,1.4,uT)):4.2+20.*imp;
   gl*=smoothstep(0.02,.25,uT);
   vec3 col=vec3(0.);vec3 p=ro+rd*min(t,40.);
   if(hit){vec3 n=nrm(p,.0012*(1.+t*.5));bool pool=tau<0.&&p.y<.02;

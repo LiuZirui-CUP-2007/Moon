@@ -109,6 +109,6 @@ export function turbineScene(E) {
   const heatL = [CL, CR].map(c => { const l = new THREE.PointLight(0xff6a20, 0, 9, 2); l.position.set(c[0] * K, c[1] * K, -1.7); turb.add(l); return l; });
   return {
     name: 'turbine', scene, ao: 1.1, bg: 0x010204, camera: framed(frame, CUT.turbine, { aper: .010 }),
-    update(T, t) { const sp = 7 * T + 11 * T * T, k = ss(.1, BAR, T); for (const [f, s] of fans) f.rotation.z = sp * s * -1; heat.uniforms.t.value = t; heat.uniforms.k.value = k; for (const l of heatL) l.intensity = 12 + 220 * k * k; led.color.setRGB(5, 2.7, .95).multiplyScalar(.35 + 1.5 * kick(t, 7)); toFrame(frame, headLight(t, h), orbL.position); orbL.position.z = 1.2; }
+    update(T, t) { const sp = 7 * T + 11 * T * T, k = ss(.1, BAR, T); for (const [f, s] of fans) f.rotation.z = sp * s * -1; heat.uniforms.t.value = t; heat.uniforms.k.value = k; for (const l of heatL) l.intensity = 12 + 220 * k * k; led.color.setRGB(5, 2.7, .95).multiplyScalar(.75 + .7 * kick(t, 5)); toFrame(frame, headLight(t, h), orbL.position); orbL.position.z = 1.2; }
   };
 }

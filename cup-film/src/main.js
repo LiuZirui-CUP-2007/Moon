@@ -2,7 +2,7 @@ import { Engine } from './engine.js';
 import { buildFilm } from './film.js';
 import { loadAssets } from './assets.js';
 import { Track } from './audio.js';
-import { CUT, clamp, lerp } from './timeline.js';
+import { BLEND, CUT, clamp, lerp } from './timeline.js';
 const $ = id => document.getElementById(id), canvas = $('c'), q = new URLSearchParams(location.search), TEST = q.has('test'), body = document.body;
 const SHUTTER = 1 / 70, FREEZE = .42, MAXH = +q.get('h') || 1440;
 const frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
@@ -25,12 +25,17 @@ const fail = e => { window.ERR = String(e?.stack || e); console.error(e); $('msg
   // ---------- calibrate: compile every shot, time it, spend the frame budget where it is needed
   const gl = E.r.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   if (!q.has('nocal')) {
-    const probes = [1.9, 3.5, 5, 6.5, 8, 9.6, 10.8, 12.2, 13.5, 15, 16.8, 19.4, 20.8, 22, 25], cost = {}; let slow = 0;
+    const probes = [1.9, 3.7, 5, 6.5, 8, 9.5, 10.9, 12.2, 13.6, 15, 17, 19.4, 20.8, 22.4, 25], cost = {}; let slow = 0;
     for (const t of probes) { draw(t, W, H); sync(); await frame(); if (slow) continue; const n = 3, t0 = performance.now(); let c = 0; for (; c < n && performance.now() - t0 < 250; c++) draw(t + .02 * c, W, H); sync(); const ms = (performance.now() - t0) / c, k = F.layersAt(t)[0].name; cost[k] = Math.max(cost[k] ?? 0, ms); if (ms > 400) slow = 1; $('bar').style.transform = 'scaleX(1)'; }
     const BUDGET = 12.5, mesh = Math.max(...Object.entries(cost).filter(([k]) => !F.S[k].march).map(x => x[1]), 1), base = Math.min(...Object.values(cost)) * .8;
     if (slow) { scale = .4; E.quality = 'low'; for (const s of Object.values(F.S)) if (s.march) s.res = .5; }
     else { if (mesh > BUDGET) scale = clamp(Math.sqrt(BUDGET / mesh), .5, 1); const b = base * scale * scale; for (const [k, ms] of Object.entries(cost)) if (F.S[k].march) F.S[k].res = clamp(Math.sqrt(Math.max(.05, (BUDGET - b) / Math.max(.1, ms * scale * scale - b))), .4, 1); }
-    window.FILM.cost = cost; layout();
+    // changing worlds means drawing two of them: find how far the marched ones must step down to keep the frame rate
+    if (!slow) for (const [c] of BLEND) {
+      const [a, b] = F.layersAt(c).map(l => l.name), k2 = scale * scale, post = base * k2 * .7, now = n => (F.S[n].march ? Math.max(0, cost[n] * k2 - post) * (F.S[n].res ?? 1) ** 2 : 0), fix = n => (F.S[n].march ? 0 : Math.max(0, cost[n] * k2 - post)), room = 15 - post * 1.4 - fix(a) - fix(b), want = now(a) + now(b);
+      if (want > room) for (const n of [a, b]) if (F.S[n].march) F.S[n].duo = Math.min(F.S[n].duo ?? 1, clamp(Math.sqrt(Math.max(.05, room / want)), .5, 1));
+    }
+    draw(BLEND[0][0], W, H); sync(); window.FILM.cost = cost; layout();
   }
   // ---------- state
   let st = 'idle', t = 1.02, rate = 0, last = performance.now(), T1 = F.duration; const O = E.orbit, aim = { yaw: 0, pitch: 0, zoom: 1 };
@@ -76,7 +81,7 @@ const fail = e => { window.ERR = String(e?.stack || e); console.error(e); $('msg
   const root = document.documentElement, fs = () => document.fullscreenElement || document.webkitFullscreenElement ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root); if (root.requestFullscreen || root.webkitRequestFullscreen) $('fs').onclick = fs; else $('fs').remove();
   addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === ' ' || k === 'k' || (k === 'enter' && st === 'idle')) { e.preventDefault(); st === 'end' ? play(0) : toggle(); } else if (st === 'idle') return; else if (k === 'arrowleft') seek(t - 2); else if (k === 'arrowright') seek(t + 2); else if (k === 'r' || k === 'home') play(0); else if (k === 'm') { if (track.buf) mu(); } else if (k === 'f') fs(); else if (k === '.' || k === ',') { freeze(); seek(t + (k === '.' ? 1 : -1) / 60); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && st === 'play') { track.kill(); rate = 0; set('still'); } });
-  for (const k of ['bore', 'pipe', 'pump', 'turbine', 'fire', 'storm', 'stacks', 'utube', 'stars', 'earth', 'city', 'form', 'seal', 'lock']) { const i = document.createElement('i'); i.style.left = CUT[k] / T1 * 100 + '%'; bar.append(i); }
+  for (const k of ['bore', 'pipe', 'pump', 'turbine', 'wind', 'storm', 'stacks', 'utube', 'stars', 'earth', 'city', 'form', 'seal', 'lock']) { const i = document.createElement('i'); i.style.left = CUT[k] / T1 * 100 + '%'; bar.append(i); }
   draw(t, W, H, 0, true); set('idle'); window.READY = true; window.UI = { play, freeze, seek, get st() { return st; }, get t() { return t; }, get scale() { return scale; }, get size() { return [W, H]; }, aim }; requestAnimationFrame(tick);
   if (q.has('t')) { t = clamp(+q.get('t'), 0, T1); set('still'); }
 })().catch(fail);

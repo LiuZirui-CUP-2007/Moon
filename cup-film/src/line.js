@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { STROKES, timeAt, pointAt, heads, rig, R_IN, R_OUT } from './path.js';
 import { BEAT, CUT, ss, kick } from './timeline.js';
 import { rng, glow, mergeGeometries } from './lib.js';
-import { sparks } from './scenes/fire.js';
+import { sparks } from './sparks.js';
 import { toShapes, ringShape } from './plant.js';
 // width of the line in the last second: it swells on each of the three beats before the hit
 const swell = t => { let g = 0; for (let i = 0; i < 3; i++) g += [.20, .30, .50][i] * (1 - Math.exp(-Math.max(0, t - CUT.form - i * BEAT) * (i === 2 ? 11 : 13))); return Math.min(1, g / .985); };
-export function buildLine(E, A) {
-  const scene = new THREE.Scene(), U = { t: { value: 0 }, px: { value: .001 }, k: { value: 1 }, grow: { value: 0 }, pul: { value: 0 }, dim: { value: 1 } };
+export function buildLine(E, A, sealCam) {
+  const scene = new THREE.Scene(), U = { t: { value: 0 }, px: { value: .001 }, k: { value: 1 }, grow: { value: 0 }, pul: { value: 0 }, dim: { value: 1 }, al: { value: 1 } };
   const HW = .075; // half-width of the ribbon that carries core + halo
   const pos = [], q = [], idx = [];
   for (const k in STROKES) {
@@ -35,11 +35,11 @@ export function buildLine(E, A) {
   const mid = list => { let x = 0, y = 0, n = 0; for (const c of list) for (const p of c[0]) { x += p[0]; y += p[1]; n++; } return [x / n, y / n]; };
   for (const l of [...A.seal.en, ...A.seal.cn]) glyph(l.s, sweepT(...mid(l.s)) + .03);
   [...A.seal.year].map(s => [mid([s])[0], s]).sort((a, b) => a[0] - b[0]).forEach(([, s], i) => glyph([s], outer[1] + .02 + i * .045));
-  const text = new THREE.Mesh(mergeGeometries(parts), new THREE.ShaderMaterial({ ...pre, uniforms: U, vertexShader: `attribute float tt;varying float a;uniform float t;void main(){a=t-tt;gl_Position=a<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying float a;uniform float pul,dim;void main(){float hot=exp(-a*4.5),o=smoothstep(0.,.05,a);gl_FragColor=vec4(mix(vec3(1.,.80,.52),vec3(1.,.95,.86),hot)*(1.15+5.5*hot+.5*pul)*dim*o,o);}` })); text.frustumCulled = false; text.renderOrder = 2; scene.add(text);
+  const text = new THREE.Mesh(mergeGeometries(parts), new THREE.ShaderMaterial({ ...pre, uniforms: U, vertexShader: `attribute float tt;varying float a;uniform float t;void main(){a=t-tt;gl_Position=a<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying float a;uniform float pul,dim,al;void main(){float hot=exp(-a*4.5),o=smoothstep(0.,.05,a);gl_FragColor=vec4(mix(vec3(1.,.80,.52),vec3(1.,.95,.86),hot)*(1.15+5.5*hot+.5*pul)*dim*o,o)*al;}` })); text.frustumCulled = false; text.renderOrder = 2; scene.add(text);
 
   // the finished logo, uncovered from the line outwards: every point waits for the stroke to grow as far as it
   const D = { value: 0 }, fillMat = new THREE.ShaderMaterial({ ...pre, uniforms: { ...U, g: D, tP: { value: A.pathd } }, vertexShader: `attribute float rc;varying vec2 p;varying float c;void main(){p=position.xy;c=rc;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 p;varying float c;uniform float g,px,pul;uniform sampler2D tP;void main(){float d;if(c>.0)d=abs(length(p)-c)*4.6;else{float r=texture2D(tP,p/1.5+.5).r;d=r*r*.6;}float w=g*.112;float a=smoothstep(w+px*1.4,w-px*1.4,d)*step(.0001,g);if(a<.003)discard;float rim=exp(-max(w-d,0.)*70.)*(1.-g*.9);gl_FragColor=vec4((mix(vec3(1.,.66,.27),vec3(1.,.88,.64),rim)*(1.25+2.8*rim+1.5*pul))*a,a);}` });
+    fragmentShader: `varying vec2 p;varying float c;uniform float g,px,pul,al;uniform sampler2D tP;void main(){float d;if(c>.0)d=abs(length(p)-c)*4.6;else{float r=texture2D(tP,p/1.5+.5).r;d=r*r*.6;}float w=g*.112;float a=smoothstep(w+px*1.4,w-px*1.4,d)*step(.0001,g);if(a<.003)discard;float rim=exp(-max(w-d,0.)*70.)*(1.-g*.9);gl_FragColor=vec4((mix(vec3(1.,.66,.27),vec3(1.,.88,.64),rim)*(1.25+2.8*rim+1.5*pul))*a,a)*al;}` });
   const fp = []; for (const [sh, c] of [[toShapes(A.seal.emblem), 0], ...A.seal.rings.map(q => [[ringShape(q)], (q[0] + q[1]) / 2])]) { const sg = new THREE.ShapeGeometry(sh, c ? 256 : 12), h = sg.index ? sg.toNonIndexed() : sg; h.deleteAttribute('uv'); h.deleteAttribute('normal'); h.setAttribute('rc', new THREE.BufferAttribute(new Float32Array(h.attributes.position.count).fill(c), 1)); fp.push(h); }
   const fill = new THREE.Mesh(mergeGeometries(fp), fillMat); fill.frustumCulled = false; fill.renderOrder = 1.5; scene.add(fill);
 
@@ -51,9 +51,9 @@ export function buildLine(E, A) {
   // light adds colour but never coverage, or the sprites would punch dark squares into the picture
   for (const o of [...tips, sp]) Object.assign(o.material, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   return {
-    scene, U, camera: rig,
+    scene, U, camera: t => { if (t < CUT.seal) return rig(t); const c = sealCam(t - CUT.seal); c.dist = c.pos.distanceTo(c.tar); return c; }, // it rides along until the metal has taken over
     update(t, eng) {
-      if (t < STROKES.larc[0] || t >= CUT.seal) return false; const c = rig(t); U.t.value = t; U.px.value = 2 * Math.tan(c.fov * Math.PI / 360) * c.dist / eng.h; U.pul.value = kick(t, 8);
+      if (t < STROKES.larc[0] || t >= CUT.seal + .42) return false; const c = this.camera(t); U.al.value = 1 - ss(.02, .42, t - CUT.seal); U.t.value = t; U.px.value = 2 * Math.tan(c.fov * Math.PI / 360) * c.dist / eng.h; U.pul.value = kick(t, 8);
       // over the city the line steps back a little, then the world goes out and it is alone
       const city = ss(CUT.city, CUT.city + .4, t) * (1 - ss(CUT.form - .3, CUT.form, t)), g = swell(t); D.value = g; fill.visible = g > 0; U.dim.value = 1 - .25 * city; U.k.value = 1 - ss(.55, .95, g); U.grow.value = .010 * g; sp.material.uniforms.t.value = t;
       const h = heads(t); tips.forEach((o, i) => { o.visible = !!h[i]; if (h[i]) { o.position.set(h[i][0], h[i][1], .002); o.material.uniforms.k.value = 1 + .5 * kick(t, 9); } }); return true;

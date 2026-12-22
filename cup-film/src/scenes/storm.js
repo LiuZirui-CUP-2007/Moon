@@ -14,8 +14,8 @@ float cloud(vec2 p,int oct){
   float big=fbm3(vec3(c*1.6,lr*1.5+fl)+4.);float mid=fbm3(vec3(c*4.6,lr*4.2+fl*2.)+big*.8);
   float cell=oct>3?fbm5(vec3(c*11.,lr*10.+fl*4.)+mid*1.2):fbm3(vec3(c*11.,lr*10.+fl*4.)+mid*1.2);
   float rain=pow(.5+.5*cos(a*2.+lr*5.+mid*2.2),2.);
-  float body=smoothstep(1.75,.25,r);float h=body*(.10+.62*pow(arm,1.5)*smoothstep(.03,.2,r)+.16*rain)+(.75*(big-.46)+.62*(mid-.5))*(.35+.65*body)+.24*(cell-.5)*(.3+.7*body);
-  h+=.50*exp(-pow((r-.112)/.042,2.));h-=1.05*smoothstep(.088,.050,r)+.22*smoothstep(.7,1.9,r);
+  float body=smoothstep(2.7,.30,r);float h=body*(.10+.62*pow(arm,1.5)*smoothstep(.03,.2,r)+.16*rain)+(.75*(big-.46)+.62*(mid-.5))*(.35+.65*body)+.24*(cell-.5)*(.3+.7*body);
+  h+=.50*exp(-pow((r-.112)/.042,2.));h-=1.05*smoothstep(.088,.050,r)+.12*smoothstep(1.2,2.8,r);
   return h;}
 float hgt(vec2 p,int o){return .115*smoothstep(-.05,1.05,cloud(p,o));}
 void main(){
@@ -33,7 +33,7 @@ void main(){
   cl+=vec3(1.,.50,.17)*lineGlow(p.xy,.055)*(.50+.5*n.z)*.62;
   // lightning inside the bands
   vec2 lp=vec2(sin(uSeed*7.1),cos(uSeed*5.3))*(.35+.35*fract(uSeed*.37));lp.x*=1.5;float ld=length(p.xy-lp);cl+=vec3(.55,.70,1.)*uFlash*exp(-ld*5.)*(.25+1.6*pow(noise(vec3(p.xy*9.,uSeed)),2.))*1.7*thick;
-  vec3 col=mix(sea,cl,cov);col*=1.-.35*smoothstep(.8,1.7,length(p.xy));outColor=vec4(col,1.);writeDepth(p);
+  vec3 col=mix(sea,cl,cov);col*=1.-.35*smoothstep(1.1,2.5,length(p.xy));outColor=vec4(col,1.);writeDepth(p);
 }`;
 export function stormScene(E, A) {
   const march = E.march(frag, { uHead: { value: new THREE.Vector3() }, uFlash: { value: 0 }, uSeed: { value: 0 }, tP: { value: A.pathd }, uD: { value: new THREE.Vector4() } }), h = new THREE.Vector3();

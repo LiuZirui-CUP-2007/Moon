@@ -39,6 +39,6 @@ export function starsScene(E) {
   });
   const L = new THREE.PointLight(0xffa850, .9, 6, 1.2); scene.add(L); const moon = new THREE.DirectionalLight(0x7fa6e6, 1.1); moon.position.set(-2, 3, -1.2); scene.add(moon, new THREE.AmbientLight(0x20304a, .5));
   return { name: 'stars', march, scene, camera: framed({ K: 1 }, CUT.stars), update(T, t) {
-    march.uniforms.uL.value = .10 + 1.5 * (1 - Math.exp(-T * 1.5)); march.uniforms.uP.value = progress('inner', t); L.position.set(0, -.45, .5); L.intensity = .25 + 1.1 * ss(0, BAR * .5, T);
+    march.uniforms.uL.value = .04 + 1.6 * (1 - Math.exp(-Math.max(T + .32, 0) * 1.35)); march.uniforms.uP.value = progress('inner', t); L.position.set(0, -.45, .5); L.intensity = .25 + 1.1 * ss(0, BAR * .5, T);
     for (const j of jacks) { const a = t * 3.1 + j.ph, th = Math.sin(a) * .26; j.arm.rotation.z = th; j.crank.rotation.z = a; const p = [.62 + Math.cos(a) * .30, .33 + Math.sin(a) * .30], q = [Math.cos(th) * .78, 1.03 + Math.sin(th) * .78], d = [q[0] - p[0], q[1] - p[1]]; j.rod.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, .13); j.rod.rotation.z = Math.atan2(d[1], d[0]); j.rod.scale.x = Math.hypot(...d); const y = 1.03 - Math.sin(th) * .92 - .25; j.wire.position.set(-.95, y / 2 + .06, 0); j.wire.scale.y = Math.max(.05, y - .10); } } };
 }

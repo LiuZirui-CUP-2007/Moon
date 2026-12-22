@@ -47,13 +47,13 @@ export class Engine {
   resize(w, h) {
     w = Math.max(16, w | 0); h = Math.max(16, h | 0); if (w === this.w && h === this.h) return;
     this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false);
-    for (const k of ['ms', 'plain', 'small', 'ov', 'mix', 'mb', 'ldr', 'ao', 'ao2']) this[k]?.dispose(); this.bl?.forEach(t => t.dispose()); this.st?.forEach(t => t.dispose());
+    for (const k of ['ms', 'plain', 'small', 'ov', 'mix', 'mb', 'mb2', 'ldr', 'ao', 'ao2']) this[k]?.dispose(); this.bl?.forEach(t => t.dispose()); this.st?.forEach(t => t.dispose());
     const dt = () => { const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; return d; };
     this.ms = this._rt(w, h, { samples: this.samples ?? 4, depthBuffer: true, depthTexture: dt() });
     this.plain = this._rt(w, h, { depthBuffer: true, depthTexture: dt() });
     this.small = this._rt(w, h, { depthBuffer: true, depthTexture: dt() });
     this.ov = this._rt(w, h, { samples: this.samples ?? 4 });
-    this.mix = this._rt(w, h); this.mb = this._rt(w, h); this.ldr = this._rt(w, h, { type: THREE.UnsignedByteType });
+    this.mix = this._rt(w, h); this.mb = this._rt(w, h); this.mb2 = this._rt(w, h); this.ldr = this._rt(w, h, { type: THREE.UnsignedByteType });
     this.ao = this._rt(w >> 1, h >> 1, { type: THREE.UnsignedByteType }); this.ao2 = this._rt(w >> 1, h >> 1, { type: THREE.UnsignedByteType });
     this.bl = []; let a = w, b = h; for (let i = 0; i < 7; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.bl.push(this._rt(a, b)); }
     this.up = []; this.st = [0, 1].map(() => this._rt(w >> 2, h >> 2));
@@ -64,7 +64,18 @@ export class Engine {
     // ray-marched shots may run at a reduced internal size; this resolves colour + depth back to full size
     this.pUpres = pass(P + `uniform vec2 k;void main(){vec2 q=min(vUv*k,k-.5*px);vec3 c=texture(tA,q).rgb;o=vec4(c,1.);gl_FragDepth=texture(tB,q).r;}`, { tA: u(null), tB: u(null), px: u(new THREE.Vector2()), k: u(new THREE.Vector2(1, 1)) }, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
     this.pOver = pass(P + `void main(){o=texture(tA,vUv);}`, { tA: u(null) }, { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-    this.pMix = pass(P + `uniform float k;uniform int mode;void main(){vec3 a=texture(tA,vUv).rgb,b=texture(tB,vUv).rgb;o=vec4(mode==1?a+b*k:mix(a,b,k),1.);}`, { tA: u(null), tB: u(null), k: u(0), mode: u(0) });
+    // one world opens out of the emblem line while the other gives way; both share the same lens, so only the light has to travel
+    this.pBlend = pass(P + `precision highp sampler3D;uniform sampler3D uNoise;uniform mat4 iVP;uniform vec3 eye;uniform vec4 c8;uniform float k,far,r8,ring,asp;uniform int shape;
+    float n3(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/32.,0.).x;}
+    float seed(vec2 s){float r=length(s);if(shape==2)return abs(r-ring);float out_=max(r-.5,0.);if(shape==0)return max(min(abs(length(s-c8.xy)-r8),abs(length(s-c8.zw)-r8)),out_);
+      vec2 u=s/1.5+.5;float q=texture(tC,clamp(u,.002,.998)).r;return max(q*q*.6,out_);}
+    void main(){if(shape==3){float a=k*k*(3.-2.*k);o=vec4(mix(texture(tA,vUv).rgb,texture(tB,vUv).rgb,a),1.);return;}
+      vec4 w=iVP*vec4(vUv*2.-1.,1.,1.);vec3 rd=w.xyz/w.w-eye;vec2 s=(eye-rd*(eye.z/min(rd.z,-1e-3))).xy;float d=seed(s)+(n3(vec3(s*2.6,uTime*1.3))-.5)*.16*far+(n3(vec3(s*7.,uTime*1.7+9.))-.5)*.05*far;
+      float W=.55*far,x=clamp(((far+W)*1.08*pow(k,1.7)-d)/W,0.,1.);float m=x*x*x*(x*(x*6.-15.)+10.),e=4.*m*(1.-m);
+      vec2 dir=(vUv-.5)*e;vec3 A=texture(tA,vUv-dir*.030*m).rgb,B=texture(tB,vUv+dir*.022*(1.-m)).rgb;
+      // blend in a log-ish space: bright worlds do not wash over dark ones halfway
+      vec3 c=mix(A/(1.+A),B/(1.+B),m);c=c/max(1.-c,1e-3);o=vec4(c+vec3(1.,.50,.17)*e*e*.030*exp(-d*1.4),1.);}`,
+      { tA: u(null), tB: u(null), tC: u(null), uNoise: u(this.noise), iVP: u(new THREE.Matrix4()), eye: u(new THREE.Vector3()), c8: u(new THREE.Vector4()), k: u(0), far: u(1), r8: u(1), ring: u(1), asp: u(1), shape: u(0), uTime: u(0) });
     // screen-space AO for mesh shots
     this.pAO = pass(P + `uniform mat4 iP,Pm;uniform float rad;vec3 vp(vec2 q){float d=texture(tB,q).r;vec4 c=iP*vec4(vec3(q,d)*2.-1.,1.);return c.xyz/c.w;}
     void main(){float d0=texture(tB,vUv).r;if(d0>=.99999){o=vec4(1.);return;}vec3 p=vp(vUv);vec3 dx=dFdx(p),dy=dFdy(p);
@@ -122,47 +133,52 @@ export class Engine {
     if (this.jitter) cam.setViewOffset(this.w, this.h, this.jitter[0], this.jitter[1], this.w, this.h); else cam.clearViewOffset();
     cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   }
-  drawScene(s, T, t) {
+  drawScene(s, T, t, two = 0) {
     const c = s.camera(T); this.setCam(this.cam, c, this.orbit); s.update?.(T, t, this.cam);
-    const target = s.march ? this.plain : this.ms;
+    const target = s.march && !s.msaa ? this.plain : this.ms;
     if (s.march) {
       const U = s.march.uniforms, e = this.cam.matrixWorld.elements;
       U.uT.value = T; U.uTime.value = t; U.uAspect.value = this.cam.aspect; U.uTanFov.value = Math.tan(this.cam.fov * Math.PI / 360); U.uCam.value.copy(this.cam.position);
-      U.uCamMat.value.set(e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]); U.uVP.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse); const k = Math.min(1, s.res ?? 1), a = Math.max(16, Math.round(this.w * k)), b = Math.max(16, Math.round(this.h * k)), low = k < .99; U.uRes.value.set(low ? a : this.w, low ? b : this.h);
+      U.uCamMat.value.set(e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]); U.uVP.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse); const k = Math.min(1, s.res ?? 1) * (1 - two * (1 - (s.duo ?? 1))), a = Math.max(16, Math.round(this.w * k)), b = Math.max(16, Math.round(this.h * k)), low = k < .99 || s.msaa; U.uRes.value.set(low ? a : this.w, low ? b : this.h);
       if (low) { const q = this.small, V = this.pUpres.uniforms; q.viewport.set(0, 0, a, b); q.scissor.set(0, 0, a, b); this.blit(s.march, q); V.tA.value = q.texture; V.tB.value = q.depthTexture; V.px.value.set(1 / this.w, 1 / this.h); V.k.value.set(a / this.w, b / this.h); this.blit(this.pUpres, target); }
       else { this.r.setRenderTarget(target); this.r.clear(true, true, false); this.blit(s.march, target); }
       if (s.scene) { this.r.setRenderTarget(target); this.r.render(s.scene, this.cam); }
     } else { this.r.setRenderTarget(target); this.r.setClearColor(s.bg ?? 0x000000, 1); this.r.clear(true, true, false); this.r.render(s.scene, this.cam); }
     return { rt: target, c };
   }
-  // layers: [{s, T, k}] back-to-front, g: grade
-  render(t, layers, g, shutter) {
-    const r = this.r; r.info.reset(); let main = null, color = null, rt = null;
-    layers.forEach((L, i) => {
-      const d = this.drawScene(L.s, L.T, t);
-      if (i === 0) { main = d; main.L = L; rt = d.rt; color = d.rt.texture; if (layers.length > 1) { this.pMix.uniforms.tA.value = color; this.pMix.uniforms.tB.value = color; this.pMix.uniforms.k.value = 0; this.pMix.uniforms.mode.value = 0; this.blit(this.pMix, this.mix); color = this.mix.texture; } }
-      else { const U = this.pMix.uniforms; U.tA.value = this.mix.texture; U.tB.value = d.rt.texture; U.k.value = L.k; U.mode.value = 0; this.blit(this.pMix, this.mb); const x = this.mix; this.mix = this.mb; this.mb = x; color = this.mix.texture; if (L.k > .5 || d.rt === rt) { main = d; main.L = L; rt = d.rt; } }
-    });
-    // camera now holds the last drawn layer; rebuild for main
-    const cam = this.cam, c = main.c, s = main.L.s; if (layers.length > 1) this.setCam(cam, c, this.orbit);
-    const pc = s.camera(main.L.T - shutter * (main.L.rate ?? 1)); this.setCam(this.prevCam, pc, this.orbit);
-    const M = this.pMB.uniforms; const useAO = !s.march && s.ao && this.quality !== 'low';
+  // one world, start to finish: draw, occlusion, camera blur and focus
+  develop(L, t, shutter, out, two) {
+    const s = L.s, { rt, c } = this.drawScene(s, L.T, t, two), cam = this.cam;
+    this.setCam(this.prevCam, s.camera(L.T - shutter), this.orbit);
+    const M = this.pMB.uniforms, useAO = !s.march && s.ao && this.quality !== 'low';
     if (useAO) {
       const A = this.pAO.uniforms; A.tB.value = rt.depthTexture; A.px.value.set(1 / this.w, 1 / this.h); A.iP.value.copy(cam.projectionMatrixInverse); A.Pm.value.copy(cam.projectionMatrix); A.rad.value = s.ao; this.blit(this.pAO, this.ao);
       const B = this.pAOb.uniforms; B.tB.value = rt.depthTexture; B.px.value.set(2 / this.w, 2 / this.h); B.tA.value = this.ao.texture; B.dir.value.set(1, 0); this.blit(this.pAOb, this.ao2); B.tA.value = this.ao2.texture; B.dir.value.set(0, 1); this.blit(this.pAOb, this.ao); M.tC.value = this.ao.texture;
     }
-    M.tA.value = color; M.tB.value = rt.depthTexture; M.useAO.value = useAO ? 1 : 0; M.px.value.set(1 / this.w, 1 / this.h);
+    M.tA.value = rt.texture; M.tB.value = rt.depthTexture; M.useAO.value = useAO ? 1 : 0; M.px.value.set(1 / this.w, 1 / this.h);
     M.iVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); M.pVP.value.multiplyMatrices(this.prevCam.projectionMatrix, this.prevCam.matrixWorldInverse);
     M.shut.value = shutter > 0 ? 1 : 0; M.focus.value = c.focus ?? 5; M.aper.value = this.quality === 'low' ? 0 : (c.aper ?? 0); M.nearZ.value = cam.near; M.farZ.value = cam.far; M.aspect.value.set(1 / cam.aspect, 1);
-    this.blit(this.pMB, this.mb);
+    this.blit(this.pMB, out);
+  }
+  // layers: [{s, T}] or, while one world turns into the next, [{s, T}, {s, T, k, shape}];  g: grade
+  render(t, layers, g, shutter) {
+    const r = this.r; r.info.reset(); const [a, b] = layers; let pic = this.mb;
+    // while two worlds are on screen the marched ones may ease down to their cheaper resolution, and ease back up again
+    const e = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, two = b ? e(b.k / .25) * e((1 - b.k) / .25) : 0; this.develop(a, t, shutter, this.mb, two);
+    if (b) {
+      this.develop(b, t, shutter, this.mb2, two); const q = this.overlay.camera(t), U = this.pBlend.uniforms, X = this.blend; this.setCam(this.ocam, q, null);
+      const hh = q.dist * Math.tan(q.fov * Math.PI / 360), corner = Math.hypot(hh, hh * this.ocam.aspect); this.setCam(this.ocam, q, this.orbit);
+      U.tA.value = this.mb.texture; U.tB.value = this.mb2.texture; U.tC.value = X.map; U.uTime.value = t; U.k.value = b.k; U.shape.value = { eight: 0, strokes: 1, inner: 2, outer: 2, fade: 3 }[b.shape]; U.ring.value = b.shape === 'inner' ? X.rIn : X.rOut; U.far.value = U.shape.value === 2 ? Math.max(U.ring.value, corner - U.ring.value) : corner - .5;
+      U.c8.value.set(...X.cl, ...X.cr); U.r8.value = X.rr; U.eye.value.copy(this.ocam.position); U.iVP.value.multiplyMatrices(this.ocam.projectionMatrix, this.ocam.matrixWorldInverse).invert(); this.blit(this.pBlend, this.mix); pic = this.mix;
+    }
     // the emblem line: its own world, laid over the graded-to-be picture after blur so it never smears
-    const O2 = this.overlay; if (O2 && O2.update(t, this)) { this.setCam(this.ocam, O2.camera(t), this.orbit); r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(O2.scene, this.ocam); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, this.mb); }
-    let src = this.mb; const D = this.pDown.uniforms;
+    const O2 = this.overlay; if (O2 && O2.update(t, this)) { this.setCam(this.ocam, O2.camera(t), this.orbit); r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(O2.scene, this.ocam); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, pic); }
+    let src = pic; const D = this.pDown.uniforms;
     for (let i = 0; i < this.bl.length; i++) { D.tA.value = src.texture; D.px.value.set(1 / src.width, 1 / src.height); D.first.value = i === 0 ? 1 : 0; this.blit(this.pDown, this.bl[i]); src = this.bl[i]; }
     const S = this.pStreak.uniforms; S.tA.value = this.bl[1].texture; S.px.value.set(1 / this.st[0].width, 0); S.first.value = 1; S.s.value = 1.5; this.blit(this.pStreak, this.st[0]);
     S.first.value = 0; S.tA.value = this.st[0].texture; S.s.value = 7; this.blit(this.pStreak, this.st[1]); S.tA.value = this.st[1].texture; S.s.value = 21; this.blit(this.pStreak, this.st[0]);
     const Q = this.pUp.uniforms; for (let i = this.bl.length - 1; i > 0; i--) { Q.tA.value = this.bl[i].texture; Q.px.value.set(1 / this.bl[i].width, 1 / this.bl[i].height); Q.k.value = i > 3 ? 1.0 : .9; this.blit(this.pUp, this.bl[i - 1]); }
-    const F = this.pFinal.uniforms; F.tA.value = this.mb.texture; F.tB.value = this.bl[0].texture; F.tC.value = this.st[0].texture; F.uTime.value = t;
+    const F = this.pFinal.uniforms; F.tA.value = pic.texture; F.tB.value = this.bl[0].texture; F.tC.value = this.st[0].texture; F.uTime.value = t;
     for (const k of ['bloom', 'streak', 'ca', 'vig', 'grain', 'expo', 'fade', 'flash', 'satu']) F[k].value = g[k]; if (g.flashCol) F.flashCol.value.set(...g.flashCol);
     F.bloom.value = g.bloom / this.bl.length * 2.2;
     this.blit(this.pFinal, this.ldr);
