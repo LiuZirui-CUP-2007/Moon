@@ -25,7 +25,7 @@ const fail = e => { window.ERR = String(e?.stack || e); console.error(e); $('msg
   // ---------- calibrate: compile every shot, time it, spend the frame budget where it is needed
   const gl = E.r.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   if (!q.has('nocal')) {
-    const probes = [1.9, 3.7, 5, 6.5, 8, 9.5, 10.9, 12.2, 13.6, 15, 17, 19.4, 20.8, 22.4, 25], cost = {}; let slow = 0;
+    const probes = [1.9, 3.7, 5, 6.5, 8, 9.5, 10.9, 12.2, 13.6, 15, 16.4, 17.9, 19.3, 20.3, 22.4, 25], cost = {}; let slow = 0;
     for (const t of probes) { draw(t, W, H); sync(); await frame(); if (slow) continue; const n = 3, t0 = performance.now(); let c = 0; for (; c < n && performance.now() - t0 < 250; c++) draw(t + .02 * c, W, H); sync(); const ms = (performance.now() - t0) / c, k = F.layersAt(t)[0].name; cost[k] = Math.max(cost[k] ?? 0, ms); if (ms > 400) slow = 1; $('bar').style.transform = 'scaleX(1)'; }
     const BUDGET = 12.5, mesh = Math.max(...Object.entries(cost).filter(([k]) => !F.S[k].march).map(x => x[1]), 1), base = Math.min(...Object.values(cost)) * .8;
     if (slow) { scale = .4; E.quality = 'low'; for (const s of Object.values(F.S)) if (s.march) s.res = .5; }
@@ -81,7 +81,7 @@ const fail = e => { window.ERR = String(e?.stack || e); console.error(e); $('msg
   const root = document.documentElement, fs = () => document.fullscreenElement || document.webkitFullscreenElement ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root); if (root.requestFullscreen || root.webkitRequestFullscreen) $('fs').onclick = fs; else $('fs').remove();
   addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === ' ' || k === 'k' || (k === 'enter' && st === 'idle')) { e.preventDefault(); st === 'end' ? play(0) : toggle(); } else if (st === 'idle') return; else if (k === 'arrowleft') seek(t - 2); else if (k === 'arrowright') seek(t + 2); else if (k === 'r' || k === 'home') play(0); else if (k === 'm') { if (track.buf) mu(); } else if (k === 'f') fs(); else if (k === '.' || k === ',') { freeze(); seek(t + (k === '.' ? 1 : -1) / 60); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && st === 'play') { track.kill(); rate = 0; set('still'); } });
-  for (const k of ['bore', 'pipe', 'pump', 'turbine', 'wind', 'storm', 'stacks', 'utube', 'stars', 'earth', 'city', 'form', 'seal', 'lock']) { const i = document.createElement('i'); i.style.left = CUT[k] / T1 * 100 + '%'; bar.append(i); }
+  for (const k of ['bore', 'pipe', 'pump', 'turbine', 'wind', 'storm', 'stacks', 'utube', 'stars', 'earth', 'city', 'seal', 'lock']) { const i = document.createElement('i'); i.style.left = CUT[k] / T1 * 100 + '%'; bar.append(i); }
   draw(t, W, H, 0, true); set('idle'); window.READY = true; window.UI = { play, freeze, seek, get st() { return st; }, get t() { return t; }, get scale() { return scale; }, get size() { return [W, H]; }, aim }; requestAnimationFrame(tick);
   if (q.has('t')) { t = clamp(+q.get('t'), 0, T1); set('still'); }
 })().catch(fail);

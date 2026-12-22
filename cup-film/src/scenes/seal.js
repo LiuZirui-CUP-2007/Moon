@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { BAR, BEAT, bar, key, ss, sss, lerp, clamp, outExp } from '../timeline.js';
+import { BAR, BEAT, bar, key, CUT, rise, ss, sss, lerp, clamp, outExp } from '../timeline.js';
 import { V3, rng, studio, basic, glow, lathe, canvasTex, mergeGeometries, toCreasedNormals, slab } from '../lib.js';
 import { toShapes } from '../plant.js';
 import { sparks } from '../sparks.js';
+import { rig } from '../path.js';
 import { tex } from '../assets.js';
 import tagline from '../../assets/tagline.json'; import bevel from '../../assets/bevel.jpg'; import bevelw from '../../assets/bevelw.jpg';
 const TAU = Math.PI * 2, LK = 2 * BAR; // lock-up begins two bars after the hit
@@ -53,11 +54,11 @@ export async function sealScene(E, A) {
   { const b = dust.geometry.attributes.b.array; for (let i = 0; i < dN; i++) { const p = rr(), [x, y] = tipAt(p); b[i * 4 + 1] = WX + x * WS; b[i * 4 + 2] = WY + y * WS; b[i * 4 + 3] = p; } } scene.add(dust);
   // the hit: sparks thrown off the emblem, then slow gold dust
   const src = []; { const R = rng(8), em = S.emblem.flatMap(c => c), ro = [...S.en, ...S.cn].flatMap(l => l.s).flat(); for (let i = 0; i < 9000; i++) { if (R() < .3) { const a = R() * TAU; src.push(Math.cos(a) * .985, Math.sin(a) * .985); continue; } const L = R() < .65 ? em[Math.floor(R() * em.length)] : ro[Math.floor(R() * ro.length)], p = L[Math.floor(R() * L.length)]; src.push(p[0], p[1]); } }
-  const boom = sparks(9000, `vec3 o=vec3(b.x,b.y,.06);vec3 d=normalize(vec3(o.xy*(.8+a.x)+vec2(a.y-.5,a.z-.5)*.9,.25+a.w*1.5));float v=1.2+7.5*a.x*a.x;float k=2.6+b.z*2.;float u=max(t,0.);vec3 p=o+d*v*(1.-exp(-k*u))/k+vec3(sin(u*2.+a.y*40.),cos(u*1.7+a.z*40.),0.)*.05*u+vec3(0.,-.10*u*u*(.3+a.z),0.);float life=.7+b.w*2.3;col=mix(vec3(1.,.72,.42),vec3(1.,.38,.08),clamp(u*1.4,0.,1.))*(26.*exp(-u*3.2)+1.6*(.5+.5*sin(u*(20.+a.y*30.)+a.z*30.)));size=.35+a.w*.8;return vec4(p,smoothstep(life,life*.3,u)*step(.0001,t));`, { width: .0052, streak: .026, seed: 8 });
+  const boom = sparks(9000, `vec3 o=vec3(b.x,b.y,.06);vec3 d=normalize(vec3(o.xy*(.8+a.x)+vec2(a.y-.5,a.z-.5)*.9,.25+a.w*1.5));float v=1.2+7.5*a.x*a.x;float k=2.6+b.z*2.;float u=max(t,0.);vec3 p=o+d*v*(1.-exp(-k*u))/k+vec3(sin(u*2.+a.y*40.),cos(u*1.7+a.z*40.),0.)*.05*u+vec3(0.,-.10*u*u*(.3+a.z),0.);float life=.7+b.w*2.3;col=mix(vec3(1.,.72,.42),vec3(1.,.38,.08),clamp(u*1.4,0.,1.))*(26.*exp(-u*3.2)+1.6*(.5+.5*sin(u*(20.+a.y*30.)+a.z*30.)));col*=smoothstep(0.,.15,t);size=.35+a.w*.8;return vec4(p,smoothstep(life,life*.3,u)*step(.0001,t));`, { width: .0052, streak: .026, seed: 8 });
   { const b = boom.geometry.attributes.b.array; for (let i = 0; i < 9000; i++) { b[i * 4] = src[i * 2]; b[i * 4 + 1] = src[i * 2 + 1]; } } scene.add(boom);
   const float_ = sparks(420, `vec3 p=vec3(a.x*14.-4.5,a.y*7.-3.5+sin(t*.4+a.z*20.)*.2,a.z*3.4-1.8);p.y+=mod(t*(.05+.1*a.w)+a.w*7.,1.)*.5;p.x+=sin(t*.3+a.w*30.)*.2;col=vec3(1.,.55,.20)*(.25+1.1*b.x*b.x)*(.6+.4*sin(t*(1.+b.y*3.)+b.z*20.));size=.4+b.y*.9;return vec4(p,1.);`, { width: .010, streak: .01, seed: 21, maxLen: .1 }); scene.add(float_);
   // shock ring + backdrop
-  const shock = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: `varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 p;uniform float t;void main(){float r=length(p),R=1.+6.5*(1.-exp(-t*2.6));float w=.05+.5*t;float f=exp(-pow((r-R)/w,2.))*step(.99,r);gl_FragColor=vec4(vec3(1.,.50,.18)*f*3.*exp(-t*3.2),1.);}` })); shock.position.z = -.14; scene.add(shock);
+  const shock = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: `varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 p;uniform float t;void main(){float r=length(p),R=1.+6.5*(1.-exp(-t*2.6));float w=.05+.5*t;float f=exp(-pow((r-R)/w,2.))*step(.99,r)*smoothstep(0.,.16,t);gl_FragColor=vec4(vec3(1.,.50,.18)*f*2.2*exp(-t*3.2),1.);}` })); shock.position.z = -.14; scene.add(shock);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.ShaderMaterial({ depthWrite: false, uniforms: { t: { value: 0 }, x: { value: 0 } }, vertexShader: `varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 p;uniform float t,x;void main(){float r=length((p-vec2(x,.4))*vec2(.62,1.));vec3 c=vec3(.075,.0068,.0070)*exp(-r*r*.040)+vec3(.0030,.0022,.0030);gl_FragColor=vec4(c,1.);}` })); back.position.z = -4; scene.add(back);
   // lights
   const kl = new THREE.DirectionalLight(0xffe2ba, 2.6); kl.position.set(-2.6, 3.4, 4.2); kl.castShadow = true; kl.shadow.mapSize.set(2048, 2048); Object.assign(kl.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 1, far: 12 }); kl.shadow.bias = -.0006; kl.shadow.radius = 3; scene.add(kl);
@@ -66,16 +67,18 @@ export async function sealScene(E, A) {
   return {
     name: 'seal', scene, ao: .55, bg: 0x030203,
     update(T, t) {
-      T = Math.max(T, 0);
+      seal.scale.z = rise(CUT.seal + T);
+      const wait = .05 + .95 * ss(-.17, .02, T); T = Math.max(T, 0); // it cools into view over the city, and only lights up on the hit
       for (const s of [boom, dust, float_]) s.material.uniforms.t.value = T; boom.visible = T < 3.4; dust.visible = T > LK && T < W1 + 1.4;
-      shock.material.uniforms.t.value = T; shock.visible = T > 0 && T < 1.6; heat.intensity = 70 * Math.exp(-T * 3.2); for (const m of [gold, goldN]) { m.emissive.setRGB(1, .42, .10); m.emissiveIntensity = 2.6 * Math.exp(-T * 4.2); }
+      shock.material.uniforms.t.value = T; shock.visible = T > 0 && T < 1.6; heat.intensity = 70 * wait * Math.exp(-T * 3.2); for (const m of [gold, goldN]) { m.emissive.setRGB(1, .42, .10); m.emissiveIntensity = 2.6 * wait * Math.exp(-T * 4.2); }
       const p = pOf(T); prog.uP.value = p * 1.01 + Math.max(0, T - W1) * .5; wg.visible = T > W0 - .02; prog.uX.value = lerp(-1.05, 1.6, ss(W1 - 1.0, W1 + .25, T)); prog.uX2.value = lerp(-1.1, 1.7, ss(W1 - .25, W1 + 1.05, T));
       const [x, y] = tipAt(p); tip.position.set(WX + x * WS, WY + y * WS, .16); const on = T > W0 && T < W1 + .1 ? 1 : 0; tip.visible = !!on; tip.material.uniforms.k.value = on; tipL.position.copy(tip.position).z = .6; tipL.intensity = on * 5;
       const sweep = key([[0, -.9], [BAR, .25], [LK, .55], [LK + 1.2, .10], [W1 + .1, -.42], [W1 + 1.7, .62], [W1 + 3.5, .74]], T); const idle = .30 * Math.sin((T - W1 - 3.5) * .55) * ss(W1 + 3.5, W1 + 6, T); scene.environmentRotation.set(sweep * .35, sweep + idle, 0);
       const lk = ss(LK - .3, LK + .8, T); lac.envMapIntensity = lerp(1, .42, lk); lac.emissive.setRGB(.20, .006, .010); lac.emissiveIntensity = .55 * lk; prog.uG.value = lerp(-1.6, 1.7, clamp((T - W1 - .45) / 1.25)); scene.environmentIntensity = lerp(1, 1.45, lk) + .22 * ss(BAR * .9, BAR * 1.6, T) * (1 - lk); for (const m of [gold, goldN]) m.emissiveIntensity += .075 * lk + .03 * ss(.8, 1.6, T) * (1 - lk); for (const m of wMats) m.envMapRotation.set(0, sweep * .8 + idle, 0); back.material.uniforms.x.value = lerp(0, OX, ss(LK - .4, LK + .7, T));
     },
     camera(T) {
-      const sh = Math.exp(-Math.max(T, 0) * 6) * .014, shx = Math.sin(T * 71) * sh, shy = Math.sin(T * 93 + 1) * sh;
+      if (T <= 0) { const c = rig(CUT.seal + T); return Object.assign(c, { near: Math.max(c.near, .05), far: 60, focus: c.dist, lim: .6 }); } // until the hit it is still the film's one camera
+      const sh = Math.exp(-T * 6) * .014 * ss(0, .06, T), shx = Math.sin(T * 71) * sh, shy = Math.sin(T * 93 + 1) * sh;
       const yaw = key([[0, 0], [.35, .10], [BAR * .9, .70], [BAR * 1.5, .34], [LK + .45, 0]], T), pit = key([[0, 0], [.35, -.10], [BAR * .9, -.52], [BAR * 1.5, -.16], [LK + .45, 0]], T), d = key([[0, D0], [.16, D0 * .90], [BAR * .9, 2.5], [BAR * 1.55, 3.1], [LK + .75, HH / Math.tan(15 * Math.PI / 180)]], T) * (1 - .035 * ss(LK + .7, W1 + 4, T));
       const mv = sss(LK - .55, LK + .75, T), tx = lerp(0, OX, mv) + shx, ty = shy; const fov = lerp(40, 30, ss(.2, LK + .5, T));
       const dir = V3(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit));
