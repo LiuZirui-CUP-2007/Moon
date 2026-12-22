@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAR, CUT, bar, clamp, kick, lerp, ss, sss } from '../timeline.js';
+import { BAR, CUT, bar, clamp, soft, lerp, ss, sss } from '../timeline.js';
 import { CL, RR, framed, rig, toFrame, headLight, progress } from '../path.js';
 import { PATHG } from '../glsl.js';
 // Ten kilometres of rock, then the heart of the planet.  The shaft falls away on the third bar and leaves one thing in the dark:
@@ -56,6 +56,6 @@ export function coreScene(E, A) {
   const far = t => Math.exp(lerp(Math.log(11), 0, sss(bar(2) - .9, bar(3) + .50, t))); // distance to the core, in units of where it finally stands
   return { name: 'core', march, camera: framed({ K: 1 }, CUT.core), update(T, t) {
     const U = march.uniforms, c = rig(t).pos, s = far(t), d = c.z; v.set(CL[0], CL[1], 0).sub(c).multiplyScalar(s).add(c); U.uC.value.copy(v); U.uRc.value = RR * d / Math.hypot(d, RR) * .992; // seen under exactly the angle of the ring once s = 1
-    U.uX.value = END + d + (t - OPEN) * V + 1.6 * Math.max(0, t - OPEN) ** 2 - 1.2 * Math.max(0, OPEN - t) ** 1.5; U.uPul.value = kick(t, 5); U.uHot.value = .55 + .45 * ss(bar(2), bar(3) + .4, t);
+    U.uX.value = END + d + (t - OPEN) * V + 1.6 * Math.max(0, t - OPEN) ** 2 - 1.2 * Math.max(0, OPEN - t) ** 1.5; U.uPul.value = soft(t, 5); U.uHot.value = .55 + .45 * ss(bar(2), bar(3) + .4, t);
     toFrame({}, headLight(t, h), U.uHead.value); U.uD.value.set(progress('larc', t), progress('rarc', t), 0, 0); } };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAR, CUT, kick, ss, lerp } from '../timeline.js';
+import { BAR, CUT, soft, ss, lerp } from '../timeline.js';
 import { rig, R_OUT } from '../path.js';
 import { V3 } from '../lib.js';
 import night from '../../assets/night.jpg'; import day from '../../assets/day.jpg'; import clouds from '../../assets/clouds.jpg';
@@ -51,10 +51,10 @@ export async function earthScene(E) {
   const [n, d, c] = await Promise.all([tex(night, o), tex(day, o), tex(clouds, o)]); 
   const march = E.march(frag, { tN: { value: n }, tD: { value: d }, tC: { value: c }, uSun: { value: V3(0, 0, 1) }, uLit: { value: V3(0, 0, 1) }, uVis: { value: 0 } });
   // seal axes -> globe axes: China faces the lens, north is up, the planet turns slowly under the fixed line
-  const M = new THREE.Matrix4(), basis = T => { const z = geo(lerp(20, 27, ss(-.3, 2.1 * BAR, T)), 90 + T * 6.5), x = V3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); return M.makeBasis(x, y, z); };
+  const M = new THREE.Matrix4(), basis = T => { const z = geo(25, 90 + T * 6.5), x = V3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); return M.makeBasis(x, y, z); };
   // radius that puts the limb of a sphere exactly behind the ring, given the camera distance
   const cam = T => { const q = rig(CUT.earth + T), rs = R_OUT * q.dist / Math.hypot(q.dist, R_OUT), m = basis(T); q.pos.applyMatrix4(m).multiplyScalar(1 / rs); q.up.applyMatrix4(m); q.near = .05; q.far = 30; q.focus = q.dist / rs; return q; };
   return { name: 'earth', march, camera: cam, update(T, t) { // sunrise at two o'clock, exactly where the pen will be when the next world arrives
       const q = rig(t), B = basis(T), U = march.uniforms, up = ss(-.35, .75, T), k = R_OUT * lerp(.985, 1.052, up), a = .80; U.uSun.value.set(Math.cos(a) * k, Math.sin(a) * k, 0).sub(q.pos).applyMatrix4(B).normalize();
-      U.uLit.value.set(Math.cos(a) * .80, Math.sin(a) * .80, lerp(-.14, .22, up)).normalize().applyMatrix4(B); U.uVis.value = lerp(.25, 1, up) * (1 + .14 * kick(t, 6)); } };
+      U.uLit.value.set(Math.cos(a) * .80, Math.sin(a) * .80, lerp(-.14, .22, up)).normalize().applyMatrix4(B); U.uVis.value = lerp(.25, 1, up) * (1 + .14 * soft(t, 6)); } };
 }

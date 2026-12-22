@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CUT, kick, KICKS } from '../timeline.js';
+import { CUT, soft, beatNo } from '../timeline.js';
 import { framed, toFrame, headLight, progress } from '../path.js';
 import { PATHG } from '../glsl.js';
 // A typhoon seen from orbit. The two hooks of the emblem are its two spiral arms: both lie on r = .11 e^(.55 a).
@@ -37,5 +37,5 @@ void main(){
 }`;
 export function stormScene(E, A) {
   const march = E.march(frag, { uHead: { value: new THREE.Vector3() }, uFlash: { value: 0 }, uSeed: { value: 0 }, tP: { value: A.pathd }, uD: { value: new THREE.Vector4() } }), h = new THREE.Vector3();
-  return { name: 'storm', march, camera: framed({ K: 1 }, CUT.storm), update(T, t) { const U = march.uniforms; U.uFlash.value = kick(t, 10); U.uSeed.value = KICKS.filter(k => k <= t).length; toFrame({}, headLight(t, h), U.uHead.value); U.uD.value.set(progress('larc', t), progress('rarc', t), progress('hookL', t), progress('hookU', t)); } };
+  return { name: 'storm', march, camera: framed({ K: 1 }, CUT.storm), update(T, t) { const U = march.uniforms; U.uFlash.value = 1.7 * soft(t, 6); U.uSeed.value = beatNo(t); toFrame({}, headLight(t, h), U.uHead.value); U.uD.value.set(progress('larc', t), progress('rarc', t), progress('hookL', t), progress('hookU', t)); } };
 }

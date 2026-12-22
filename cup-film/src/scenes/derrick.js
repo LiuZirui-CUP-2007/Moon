@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bar, clamp, kick, lerp, ss } from '../timeline.js';
+import { bar, clamp, soft, lerp, ss } from '../timeline.js';
 import { CL, RR, STROKES, WELL, dive, framed, headLight } from '../path.js';
 import { V3, glow, rng, studio, lathe, mergeGeometries } from '../lib.js';
 import { sparks } from '../sparks.js';
@@ -96,9 +96,9 @@ export function derrickScene(E) {
   // one charge, two ways: half of it swings out to the rim and becomes the pen, the other half drops on down the well and shows how deep it goes
   const cam = framed(frame, 0, { far: 9000 }), C = V3(AX, 0, AZ), fallY = t => .2 - 40 * Math.max(0, (t - T1) / .95) ** 1.8;
   return { name: 'derrick', scene, march, msaa: true, ao: .7, camera: T => { const c = cam(T), D = dive(T); if (D < 1) { const go = C.clone().sub(c.pos).multiplyScalar(1 - D); c.pos.add(go); c.tar.add(go); c.near = .05; } return c; }, update(T, t) {
-    U.uTm.value = t; U.uPul.value = kick(t) * .7; turn.rotation.y = -(t * 3.1 + .10 * Math.sin(t * 9)); sp.material.uniforms.t.value = t;
+    U.uTm.value = t; U.uPul.value = soft(t) * .7; turn.rotation.y = -t * 3.1; sp.material.uniforms.t.value = t;
     const y = runY(t), on = ss(T0, T0 + .14, t), out = ss(T1, T2, t), an = a0 + (1 - out) * 3.6, r = lerp(.05, RT, out), yb = fallY(t), deep = on * (1 - ss(1.75, 2.3, t)); P.uY.value = t < T1 ? y : yb; P.uPw.value = deep;
-    seed.position.set(AX + Math.cos(an) * r, y + .02, AZ + Math.sin(an) * r); seed.visible = t < T2 + .1 && on > 0; seed.material.uniforms.k.value = on * (1 - ss(T2, T2 + .1, t)) * (1 + .5 * kick(t)); pit.position.y = yb; pit.visible = t > T1; pit.material.uniforms.k.value = deep; halo.material.uniforms.k.value = 1 - ss(.80, 1.10, t); star.material.uniforms.k.value = 1 - ss(.62, .95, t); march.uniforms.uOff.value = t > 1.5 ? 1 : 0; march.uniforms.uLamp.value = lerp(1, .10, ss(.72, 1.12, t)); // seen from right above, the lit sand must not wash out
+    seed.position.set(AX + Math.cos(an) * r, y + .02, AZ + Math.sin(an) * r); seed.visible = t < T2 + .1 && on > 0; seed.material.uniforms.k.value = on * (1 - ss(T2, T2 + .1, t)) * (1 + .5 * soft(t)); pit.position.y = yb; pit.visible = t > T1; pit.material.uniforms.k.value = deep; halo.material.uniforms.k.value = 1 - ss(.80, 1.10, t); star.material.uniforms.k.value = 1 - ss(.62, .95, t); march.uniforms.uOff.value = t > 1.5 ? 1 : 0; march.uniforms.uLamp.value = lerp(1, .10, ss(.72, 1.12, t)); // seen from right above, the lit sand must not wash out
     P.uOut.value = lerp(1, .85, ss(.85, 1.08, t)); tube.color.setRGB(1.9, 1.2, .60).multiplyScalar(lerp(1, .16, ss(.80, 1.02, t))); // at falling speed the bare tubes would smear into slabs
-    headLight(t, h); P.uHead.value.set(h.x * K, .42, -h.y * K); P.uHk.value = ss(T2 - .05, T2 + .15, t) * (1 + .5 * kick(t, 8)); } };
+    headLight(t, h); P.uHead.value.set(h.x * K, .42, -h.y * K); P.uHk.value = ss(T2 - .05, T2 + .15, t) * (1 + .5 * soft(t, 8)); } };
 }

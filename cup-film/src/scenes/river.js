@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import relief from '../../assets/relief.jpg'; import shade from '../../assets/shade.jpg';
-import { CUT, kick } from '../timeline.js';
+import { CUT, soft } from '../timeline.js';
 import { framed, toFrame, headLight, progress } from '../path.js';
 import { PATHG } from '../glsl.js';
 import { tex } from '../assets.js';
@@ -49,5 +49,5 @@ void main(){
 }`;
 export async function riverScene(E, A) {
   const o = { colorSpace: THREE.NoColorSpace, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping }, march = E.march(frag, { tR: { value: await tex(relief, o) }, tS: { value: await tex(shade, o) }, uHead: { value: new THREE.Vector3() }, uPul: { value: 0 }, uB: { value: 1 }, tP: { value: A.pathd }, uD: { value: new THREE.Vector4() } }), h = new THREE.Vector3();
-  return { name: 'river', march, camera: framed({ K: 1 }, CUT.utube), update(T, t) { const U = march.uniforms; U.uPul.value = kick(t, 8); toFrame({}, headLight(t, h), U.uHead.value); U.uD.value.set(progress('base', t), 0, 0, 0); } };
+  return { name: 'river', march, camera: framed({ K: 1 }, CUT.utube), update(T, t) { const U = march.uniforms; U.uPul.value = soft(t, 8); toFrame({}, headLight(t, h), U.uHead.value); U.uD.value.set(progress('base', t), 0, 0, 0); } };
 }

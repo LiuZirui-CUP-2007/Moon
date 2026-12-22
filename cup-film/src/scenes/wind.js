@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CUT, kick } from '../timeline.js';
+import { CUT, soft } from '../timeline.js';
 import { CL, CR, RR, framed, toFrame, headLight, rig } from '../path.js';
 import { V3, glow, mergeGeometries, toCreasedNormals } from '../lib.js';
 // Two wind turbines on a ridge above a sea of cloud, at sunrise.  Their blade tips run exactly along the two circles.
@@ -81,14 +81,14 @@ export function windScene(E) {
     name: 'wind', march, scene, msaa: true, camera: framed(frame, CUT.wind),
     update(T, t) {
       // the turbines pick up the spin of the machine before them and settle
-      const a = -(3.1 * T + 1.5 * (1 - Math.exp(-Math.max(T + .3, 0) * 2.6))), cam = rig(t).pos.multiplyScalar(K), k = .8 + .5 * kick(t, 6);
+      const a = -(3.1 * T + 1.5 * (1 - Math.exp(-Math.max(T + .3, 0) * 2.6))), cam = rig(t).pos.multiplyScalar(K), k = .8 + .5 * soft(t, 6);
       for (const o of rotors) { // hubs sit on the line of sight through the circle's centre, whatever their distance
         const f = (D0 - o.dz) / D0, p = V3(o.c[0] * K, o.c[1] * K, 0); o.G.position.copy(p.sub(cam).multiplyScalar(f).add(cam)); o.G.scale.setScalar(f); const th = a + o.ph; o.rot.rotation.z = th; o.tr.material.uniforms.a.value = th; o.tr.material.uniforms.k.value = k;
         o.tips.forEach((q, i) => { const b = th + Math.PI / 2 + i * Math.PI * 2 / 3; q.position.set(Math.cos(b) * R, Math.sin(b) * R, .03 * R); q.material.uniforms.k.value = .55 * k; });
       }
       // where each tower meets the hill, in world axes, so the forest leaves a clearing there
       const b = rotors.map(o => V3(o.G.position.x, -1.12, o.G.position.z - .10 * o.G.scale.x).applyAxisAngle(X, -TILT)); march.uniforms.uBase.value.set(b[0].x, b[0].z, b[1].x, b[1].z);
-      toFrame(frame, headLight(t, h), orbL.position); orbL.position.z = .25; march.uniforms.uHead.value.copy(orbL.position).applyAxisAngle(X, -TILT); march.uniforms.uP.value = .6 + .5 * kick(t, 7);
+      toFrame(frame, headLight(t, h), orbL.position); orbL.position.z = .25; march.uniforms.uHead.value.copy(orbL.position).applyAxisAngle(X, -TILT); march.uniforms.uP.value = .6 + .5 * soft(t, 7);
     }
   };
 }

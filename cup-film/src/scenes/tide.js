@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CUT, kick } from '../timeline.js';
+import { CUT, soft } from '../timeline.js';
 import { CL, CR, RR, STROKES, framed, toFrame, headLight, progress } from '../path.js';
 import { PATHG } from '../glsl.js';
 import { V3, mergeGeometries } from '../lib.js';
@@ -98,6 +98,6 @@ export function tideScene(E, A) {
   const [t0, t1] = STROKES.rarc, LEN = (TH0 - TH1) * RR, v0 = progress('rarc', t0 + .02) / .02 * LEN, v1 = (1 - progress('rarc', t1 - .02)) / .02 * LEN;
   const along = t => t < t0 ? (t - t0) * v0 : t > t1 ? LEN + v1 * (1 - Math.exp(-(t - t1) * 1.1)) / 1.1 : progress('rarc', t) * LEN, at = L => { if (L < 0) return [CR[0] + Math.cos(TH0) * (RR + L * L * 1.6) + Math.sin(TH0) * L, CR[1] + Math.sin(TH0) * (RR + L * L * 1.6) - Math.cos(TH0) * L]; if (L > LEN) { const x = L - LEN, r = RR + x * x * 1.1; return [CR[0] + Math.cos(TH1) * r + Math.sin(TH1) * x, CR[1] + Math.sin(TH1) * r - Math.cos(TH1) * x]; } const a = TH0 - L / RR; return [CR[0] + Math.cos(a) * RR, CR[1] + Math.sin(a) * RR]; };
   return { name: 'tide', march, scene, msaa: true, camera: framed({ K: 1 }, CUT.tide), update(T, t) {
-    const U = march.uniforms, L = along(t), p = at(L), q = at(L + S * .55), a = Math.atan2(q[1] - p[1], q[0] - p[0]); U.uPul.value = kick(t, 8); toFrame({}, headLight(t, h), U.uHead.value); U.uD.value.set(progress('larc', t), progress('rarc', t), progress('hookL', t), progress('hookU', t));
+    const U = march.uniforms, L = along(t), p = at(L), q = at(L + S * .55), a = Math.atan2(q[1] - p[1], q[0] - p[0]); U.uPul.value = soft(t, 8); toFrame({}, headLight(t, h), U.uHead.value); U.uD.value.set(progress('larc', t), progress('rarc', t), progress('hookL', t), progress('hookU', t));
     tilt.position.set(p[0], p[1], 0); tilt.rotation.set(0, 0, a); boat.rotation.set(.10 + .03 * Math.sin(t * 3.1), -.035 + .018 * Math.sin(t * 4.3 + 1), 0); U.uL.value = L; U.uV.value = Math.min(1, (along(t + .02) - along(t - .02)) / .04 / .35); U.uBo.value.set(p[0], p[1], Math.cos(a), Math.sin(a)); } };
 }

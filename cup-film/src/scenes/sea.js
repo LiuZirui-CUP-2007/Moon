@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CUT, clamp, kick, KICKS, lerp, ss } from '../timeline.js';
+import { CUT, clamp, soft, beatNo, lerp, ss } from '../timeline.js';
 import { STROKES, framed, pointAt, progress } from '../path.js';
 import { V3, glow, rng, mergeGeometries } from '../lib.js';
 // The open ocean in a storm.  A jack-up platform stands in it on two lattice legs; the part of them above the deck is exactly the emblem's
@@ -91,9 +91,9 @@ export function seaScene(E) {
   [[XL, 41], [XR, 87]].forEach(([x, s], i) => { const B = bolt(x + (i ? .22 : -.16), 1.75, x, TOP + .003, -.004, s); scene.add(new THREE.Mesh(strip(B, .0021), boltM[i])); const r = rng(s + 5); for (let k = 0; k < 5; k++) { const p = B.L[Math.floor((.18 + .6 * r()) * B.L.length)], d = (r() < .5 ? -1 : 1) * (.10 + .22 * r()); scene.add(new THREE.Mesh(strip(bolt(p[0], p[1], p[0] + d, p[1] - .10 - .22 * r(), -.01, s + k * 9 + 3), .0009), boltM[i])); } });
   const T1 = STROKES.lleg[1], V = V3(0, 0, 0);
   return { name: 'sea', march, scene, camera: framed({ K: 1 }, D0), update(T, t) {
-    const a = pointAt('lleg', progress('lleg', t)), b = pointAt('rleg', progress('rleg', t)), on = ss(STROKES.lleg[0] - .1, STROKES.lleg[0] + .15, t); U.uHy.value = (a[1] + b[1]) / 2; U.uHx.value.set(a[0], b[0]); U.uP.value = on * (1 + .5 * kick(t, 8));
+    const a = pointAt('lleg', progress('lleg', t)), b = pointAt('rleg', progress('rleg', t)), on = ss(STROKES.lleg[0] - .1, STROKES.lleg[0] + .15, t); U.uHy.value = (a[1] + b[1]) / 2; U.uHx.value.set(a[0], b[0]); U.uP.value = on * (1 + .5 * soft(t, 8));
     // far flashes on the beat, and the strike itself as the pen reaches the tips
-    const k = KICKS.filter(x => x <= t).length, far = kick(t, 9) * (.35 + .65 * ((k * .618) % 1)), x = t - (T1 - .06), hit = x < 0 ? ss(-.07, 0, x) : Math.exp(-x * 7) * (.72 + .28 * Math.cos(x * 58)); U.uFl.value.set(.60, .76, 1).multiplyScalar(.42 * far + 1.55 * hit);
+    const k = beatNo(t), far = soft(t, 9) * (.35 + .65 * ((k * .618) % 1)), x = t - (T1 - .06), hit = x < 0 ? ss(-.16, 0, x) : (1 + x * 5) * Math.exp(-x * 5); U.uFl.value.set(.60, .76, 1).multiplyScalar(.42 * far + 1.0 * hit);
     march.uniforms.uBolt.value.set(...(hit > .12 ? [.02, .23] : [.34 * Math.sin(k * 2.4), .15 + .10 * Math.cos(k * 1.7)])); boltM.forEach((m, i) => { m.color.setRGB(3.2, 4.2, 6).multiplyScalar(Math.max(0, i ? hit : hit * .9)); m.visible = hit > .01; });
-    pens.forEach((p, i) => { const q = i ? b : a; p.position.set(q[0], q[1], .03); p.material.uniforms.k.value = on * .8; }); tips.forEach(p => p.material.uniforms.k.value = .35 + .65 * (Math.sin(t * 5) > .2 ? 1 : 0)); } };
+    pens.forEach((p, i) => { const q = i ? b : a; p.position.set(q[0], q[1], .03); p.material.uniforms.k.value = on * .8; }); tips.forEach(p => p.material.uniforms.k.value = .9); } };
 }
