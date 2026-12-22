@@ -1,12 +1,12 @@
 // The always-centred line of light, plus the lettering it leaves behind.
 import * as THREE from 'three';
 import { STROKES, timeAt, pointAt, heads, rig } from './path.js';
-import { BEAT, CUT, ss, kick, soft } from './timeline.js';
+import { CUT, ss, kick, soft } from './timeline.js';
 import { rng, glow, mergeGeometries } from './lib.js';
 import { sparks } from './sparks.js';
 import { toShapes, ringShape } from './plant.js';
-// width of the line in the last second: it swells on each of the three beats before the hit
-const swell = t => { let g = 0; for (let i = 0; i < 3; i++) g += [.20, .30, .50][i] * (1 - Math.exp(-Math.max(0, t - CUT.form - i * BEAT) * (i === 2 ? 11 : 13))); return Math.min(1, g / .985); };
+// width of the line in the last second: one long breath, from hairline to finished emblem, with no stops on the beat
+const swell = t => ss(CUT.form - .02, CUT.seal - .16, t);
 export function buildLine(E, A, sealCam) {
   const scene = new THREE.Scene(), U = { t: { value: 0 }, px: { value: .001 }, k: { value: 1 }, grow: { value: 0 }, pul: { value: 0 }, dim: { value: 1 }, al: { value: 1 } };
   const HW = .075; // half-width of the ribbon that carries core + halo
@@ -46,7 +46,7 @@ export function buildLine(E, A, sealCam) {
   const fill = new THREE.Mesh(mergeGeometries(fp), fillMat); fill.frustumCulled = false; fill.renderOrder = 1.5; scene.add(fill);
 
   // pen tips, and the sparks they throw
-  const tips = [0, 1].map(() => { const a = glow(.34, [3.4, 1.9, .66]); a.material.depthTest = false; a.renderOrder = 4; scene.add(a); return a; });
+  const tips = [0, 1, 2].map(() => { const a = glow(.34, [3.4, 1.9, .66]); a.material.depthTest = false; a.renderOrder = 4; scene.add(a); return a; });
   const N = 5200, R = rng(12), ks = Object.keys(STROKES), tot = ks.reduce((s, k) => s + STROKES[k].len, 0);
   const sp = sparks(N, `float u=t-b.w;float life=.25+a.z*a.z*.95;if(u<0.||u>life)return vec4(0.);vec3 d=vec3(a.x-.5,a.y-.42,b.x-.35);d=normalize(d)*(.16+.75*a.w*a.w);vec3 p=vec3(b.y,b.z,.004)+d*(1.-exp(-4.*u))/4.+vec3(0.,-.16*u*u,0.);col=mix(vec3(1.,.80,.50),vec3(1.,.40,.09),clamp(u*2.6,0.,1.))*(11.*exp(-u*4.2));size=.35+a.w*.75;return vec4(p,smoothstep(life,life*.35,u));`, { width: .0026, streak: .02, seed: 6, maxLen: .3, depthTest: false });
   { const b = sp.geometry.attributes.b.array; for (let i = 0; i < N; i++) { let x = R() * tot, k = ks[0]; for (const j of ks) { if (x < STROKES[j].len) { k = j; break; } x -= STROKES[j].len; } const f = x / STROKES[k].len, p = pointAt(k, f); b[i * 4 + 1] = p[0]; b[i * 4 + 2] = p[1]; b[i * 4 + 3] = k === 'rarc' ? 1e3 : timeAt(k, f); } } sp.renderOrder = 3; scene.add(sp);
@@ -56,7 +56,7 @@ export function buildLine(E, A, sealCam) {
     scene, U, camera: t => { if (t < CUT.seal) return rig(t); const c = sealCam(t - CUT.seal); c.dist = c.pos.distanceTo(c.tar); return c; }, // it rides along until the metal has taken over
     update(t, eng) {
       if (t < STROKES.larc[0] || t >= CUT.seal + .42) return false; const c = this.camera(t);
-      U.al.value = (1 - ss(.02, .42, t - CUT.seal)); U.t.value = t; U.px.value = 2 * Math.tan(c.fov * Math.PI / 360) * c.dist / eng.h; U.pul.value = soft(t, 6);
+      U.al.value = (1 - ss(.02, .42, t - CUT.seal)); U.t.value = t; U.px.value = 2 * Math.tan(c.fov * Math.PI / 360) * c.dist / eng.h; U.pul.value = soft(t, 6) * (1 - ss(CUT.form - .3, CUT.form, t));
       // over the city the line steps back a little, then the world goes out and it is alone
       const city = ss(CUT.city, CUT.city + .4, t) * (1 - ss(CUT.form - .3, CUT.form, t)), g = swell(t); D.value = g; fill.visible = g > 0; U.dim.value = 1 - .25 * city; U.k.value = 1 - ss(.55, .95, g); U.grow.value = .010 * g; sp.material.uniforms.t.value = t;
       const h = heads(t); tips.forEach((o, i) => { o.visible = !!h[i]; if (h[i]) { o.position.set(h[i][0], h[i][1], .002); o.material.uniforms.k.value = h[i][2] === 'rarc' ? .10 : 1 + .5 * kick(t, 9); } }); return true;

@@ -10,7 +10,7 @@ export const R_IN = .7243, R_OUT = .9822;
 export const STROKES = {
   larc: [bar(1) + .06, bar(4) - BEAT * .75, S.larc], rarc: [bar(4), bar(5) + BAR * .75, S.rarc],
   hookL: [bar(6), bar(7) + BAR * .5, S.hookL], hookU: [bar(6) + BEAT * .5, bar(7) + BAR * .62, S.hookU],
-  lleg: [bar(8) + BEAT, bar(9) - .08, S.lleg], rleg: [bar(8) + BEAT, bar(9) - .08, S.rleg], base: [bar(9) + .12, bar(10) - .10, S.base],
+  lleg: [bar(7) + 2 * BEAT, bar(8) + 3 * BEAT, S.lleg], rleg: [bar(7) + 2 * BEAT, bar(8) + 3 * BEAT, S.rleg], base: [bar(9), bar(10) - .10, S.base],
   inner: [bar(10), bar(10) + BAR * .92, circle(R_IN, Math.PI / 2, -1)], outer: [bar(11), bar(12) + 2 * BEAT, circle(R_OUT, -Math.PI / 2)]
 };
 // progress leaps on each beat and coasts in between
