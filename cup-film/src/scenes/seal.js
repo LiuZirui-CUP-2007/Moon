@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAR, BEAT, bar, key, ss, sss, lerp, clamp, outExp } from '../timeline.js';
 import { V3, rng, studio, basic, glow, lathe, canvasTex, mergeGeometries, toCreasedNormals, slab } from '../lib.js';
-import { toShapes } from './city.js';
+import { toShapes } from '../plant.js';
 import { sparks } from './fire.js';
 import { tex } from '../assets.js';
 import bevel from '../../assets/bevel.jpg'; import bevelw from '../../assets/bevelw.jpg';

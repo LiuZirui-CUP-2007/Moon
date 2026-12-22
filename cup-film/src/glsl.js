@@ -25,3 +25,11 @@ const vec3 GOLD=vec3(1.,.58,.20);
 `;
 export const VERT = /* glsl */`
 in vec3 position; out vec2 vUv; void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
+
+// light thrown by the drawn part of the emblem line; s in seal units, z = distance from its plane
+export const PATHG = /* glsl */`
+uniform sampler2D tP;uniform vec4 uD;
+vec3 pathMap(vec2 s){vec2 u=s/1.5+.5;vec2 o=max(abs(u-.5)-.498,0.);vec3 c=textureLod(tP,clamp(u,.002,.998),0.).rgb;return vec3(c.r*c.r*.6,c.g*c.g*.6+length(o)*1.5,c.b);}
+float drawn(float par,float soft){float i=min(floor(par*4.),3.),f=par*4.-i;float d=i<.5?uD.x:i<1.5?uD.y:i<2.5?uD.z:uD.w;return d<=0.?0.:d>=1.?1.:smoothstep(-soft,0.,d-f);}
+float lineGlow(vec2 s,float z){vec3 m=pathMap(s);float q=m.y*m.y+z*z;return drawn(m.z,.03)*.0011/(q+.0009);}
+`;

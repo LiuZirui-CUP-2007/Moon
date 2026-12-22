@@ -1,37 +1,33 @@
 import * as THREE from 'three';
-import { BAR, BEAT, key, ss, lerp } from '../timeline.js';
-import { V3, rng } from '../lib.js';
-const TB = BAR * 1.75; // bloom of the firework (lyric "绽放")
-const frag = /* glsl */`
-uniform float uTB;
+import { BAR, CUT, kick } from '../timeline.js';
+import { framed, progress, STROKES, timeAt, pointAt } from '../path.js';
+import { PATHG } from '../glsl.js';
+import { rng } from '../lib.js';
+// A furnace whose burners are the line itself: flame stands on every stroke that has been drawn.
+const K = 4.12;
+const frag = PATHG + /* glsl */`
+uniform float uPulse;
 vec3 fireRamp(float x){x=max(x,0.);return vec3(1.,.16,.006)*x*1.5+vec3(1.,.40,.045)*x*x*2.6+vec3(.9,.72,.5)*x*x*x*x*2.2;}
-float ring(vec2 p,float s,float t,float z,out float a){float r=length(p);a=atan(p.y,p.x);float sp=a*s-log(max(r,.05))*2.6-t*5.;vec3 q=vec3(cos(sp)*r*1.5,sin(sp)*r*1.5,z*1.6+t*.8);
-  float w=fbm3(q*1.7);float R=1.02+.10*sin(sp*2.);float th=.30+.30*w;float d=length(vec2(r-R,z*1.25))-th*.55;float body=smoothstep(.26,-.10,d+(w-.5)*.55);
-  // tongues peeling off along the spiral
-  float arm=pow(.5+.5*sin(sp*3.+w*4.),3.)*smoothstep(2.1,1.0,r)*smoothstep(.45,.9,r)*exp(-z*z*5.);return body*(.35+1.1*w)+arm*.35*w;}
-float dens(vec3 p,out float sm){
-  float t=uT;float fr=1.-smoothstep(-6.5,-2.8,p.z);float d=0.;sm=0.;
-  if(fr>0.){float r=length(p.xy);float a=atan(p.y,p.x)+p.z*.28+t*1.3;vec3 q=vec3(cos(a)*r,sin(a)*r,p.z*.62-t*7.5);float n=fbm3(q*1.25+vec3(0,0,fbm3(q*.7)*1.5));float n2=noise(q*5.2);
-    float wall=smoothstep(.55,2.0,r+(n-.5)*1.9);d+=fr*wall*smoothstep(.42,.86,n+.12*(n2-.5))*1.5;sm+=fr*wall*.16;}
-  float k=smoothstep(-5.,-2.5,p.z)*smoothstep(uTB+.16,uTB-.05,uT);
-  if(k>0.&&abs(p.z)<1.4){float a1,a2;float x=ring(p.xy-vec2(-1.07,0.),1.,t,p.z,a1),y=ring(p.xy-vec2(1.07,0.),1.,t+1.7,p.z,a2);d+=k*max(x,y)*1.55;}
-  return d;}
+float dens(vec3 p){
+  vec3 q=vec3(p.xy*1.55-vec2(0.,uTime*3.3),p.z*1.9+uTime*.7);float w=fbm3(q);float w2=noise(q*3.1+vec3(0.,-uTime*3.,0.));
+  // flames climb: look for their burner below and a little to the side
+  vec2 lick=vec2((noise(q*.8+11.)-.5)*.75,-(.06+1.05*w*w));
+  vec3 a=pathMap((p.xy+lick*.45)/KS),b=pathMap((p.xy+lick*1.25)/KS);
+  float da=length(vec2(a.y*KS,p.z*1.1)),db=length(vec2(b.y*KS,p.z*1.3));
+  float fa=smoothstep(.30,.0,da+(w-.5)*.30)*drawn(a.z,.05),fb=smoothstep(.27,-.02,db+(.60-w)*.46+(w2-.5)*.12)*drawn(b.z,.05);
+  return max(fa*(.42+1.0*w),fb*(.25+1.1*w*w2*2.1))*(1.+.35*uPulse);}
+float brick(vec2 p,out float id){p*=vec2(1.55,3.4);float r=floor(p.y);p.x+=.5*mod(r,2.);vec2 c=floor(p),f=fract(p);id=h12(c+3.);vec2 e=min(f,1.-f)*vec2(1.,.46);return smoothstep(.012,.035,min(e.x,e.y));}
 void main(){
-  vec3 ro=uCam,rd=rayDir();vec3 col=vec3(0.);float T=1.;float j=ign(gl_FragCoord.xy+fract(uTime*3.7)*97.);
-  float tb=(-1.5-ro.z)/max(rd.z,.05),te=(1.5-ro.z)/max(rd.z,.05);bool tun=ro.z<-3.;
-  float t=tun?.1+j*.15:max(tb,.05)+j*.06;float tm=min(te,22.);
-  for(int i=0;i<64;i++){if(t>tm||T<.02)break;vec3 p=ro+rd*t;float sm;float d=dens(p,sm);float st=tun&&p.z<-2.?max(.07,t*.045):.062;
-    if(d>.004||sm>0.){float e=d*d*.46+d*.05;vec3 c=fireRamp(e);float a=1.-exp(-(d*1.9+sm*.5)*st*2.2);col+=T*c*a*.95;T*=1.-a*.92;}
-    t+=st*(d>.004?1.:1.5);}
-  // ignition front
-  float ig=exp(-uT*7.);col+=vec3(1.,.55,.24)*ig*5.;
-  // twin cores
-  float glow=smoothstep(BARF*.55,BARF*1.2,uT);
-  for(int s=-1;s<=1;s+=2){vec3 L=vec3(float(s)*1.07,0.,0.)-ro;float b=length(L-rd*dot(L,rd));col+=vec3(1.,.36,.08)*glow*.012/(b*b+.10)*step(uT,uTB+.05);}
-  float bu=uT-uTB;if(bu>-.25){float r=length((vUv*2.-1.)*vec2(uAspect,1.));float cr=exp(-max(bu,0.)*7.)*smoothstep(-.25,.0,bu);col+=vec3(1.,.52,.20)*cr*(3.6*exp(-r*2.9)+.02);
-    float R=bu*3.4;if(bu>0.)col+=vec3(1.,.42,.12)*exp(-pow((r-R)*7.,2.))*exp(-bu*5.)*2.5;}
-  outColor=vec4(col,1.);gl_FragDepth=.99999;
-}`.replaceAll('BARF', BAR.toFixed(5));
+  vec3 ro=uCam,rd=rayDir();float W=-1.25;float tw=(W-ro.z)/rd.z;vec3 pw=ro+rd*tw;
+  // refractory brick wall behind the burners, lit by the fire in front of it
+  float id;float m=brick(pw.xy,id);float n=fbm5(vec3(pw.xy*2.3,2.));vec2 s=pw.xy/KS;float gl=0.;
+  for(int i=0;i<4;i++){float r=.03+.085*float(i);for(int k=0;k<5;k++){float a=float(k)*1.2566+float(i)*.7;vec3 q=pathMap(s+vec2(cos(a),sin(a))*r);gl+=drawn(q.z,.05)*exp(-q.y*13.)*.05*(1.6-.3*float(i));}}
+  float fl=.82+.30*noise(vec3(uTime*7.,3.,1.))+.25*uPulse;vec3 alb=mix(vec3(.10,.085,.075),mix(vec3(.30,.17,.10),vec3(.44,.28,.17),id),m)*(.45+.9*n);alb*=1.-.55*smoothstep(.55,.72,fbm3(vec3(pw.xy*.9,7.)));
+  float bump=.75+.5*smoothstep(.3,.7,noise(vec3(pw.xy*17.,1.)));vec3 col=alb*(vec3(1.,.36,.09)*gl*2.3*fl+vec3(.006,.009,.015)+vec3(1.,.36,.10)*.10*exp(-dot(s,s)*1.6)*fl)*bump;col+=vec3(1.,.13,.01)*m*smoothstep(.35,1.1,gl)*.16*(.4+id);
+  float T=1.;float t0=(.62-ro.z)/rd.z,t1=(-.62-ro.z)/rd.z;float st=(t1-t0)/34.;float t=t0+st*ign(gl_FragCoord.xy+fract(uTime*3.7)*97.);vec3 F=vec3(0.);
+  if(abs(ro.x+rd.x*t0)<3.4&&abs(ro.y+rd.y*t0)<3.4)for(int i=0;i<34;i++){if(T<.03)break;float d=dens(ro+rd*t);if(d>.004){float e=d*d*.62+d*.05;float a=1.-exp(-d*1.9*st*2.2);F+=T*fireRamp(e)*a*1.15;T*=1.-a*.86;}t+=st;}
+  outColor=vec4(col*T+F,1.);gl_FragDepth=.99999;writeDepth(pw);
+}`.replaceAll('KS', K.toFixed(4));
 // sparks as motion streaks: head = trajectory(t), tail = trajectory(t - d)
 export function sparks(n, vertexTraj, o = {}) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], 3)); g.setIndex([0, 2, 1, 1, 2, 3]);
@@ -47,16 +43,12 @@ export function sparks(n, vertexTraj, o = {}) {
     fragmentShader: `varying vec2 q;varying vec3 c;void main(){float f=1.-abs(q.y);f*=f;gl_FragColor=vec4(c*f*(.15+.85*q.x*q.x),1.);}` });
   const M = new THREE.Mesh(g, m); M.frustumCulled = false; return M;
 }
-export function fireScene(E) {
-  const march = E.march(frag, { uTB: { value: TB } }), scene = new THREE.Scene();
-  const emb = sparks(1600, `float id=a.x*40.;float per=.5+a.y*.7;float k=(t+a.z*per)/per;float cyc=floor(k);float f=fract(k)*per;vec3 r=fract(sin(vec3(a.x*91.7+cyc*3.1,a.w*57.3+cyc*7.7,b.x*33.1+cyc*1.3))*4371.5);
-    float an=r.x*6.283,ra=.35+1.3*sqrt(r.y);float z=-15.+15.*r.z;vec3 p=vec3(cos(an+f*2.)*ra*(1.+f*.5),sin(an+f*2.)*ra*(1.+f*.5)+f*f*.4,z-f*3.5);col=vec3(1.,.42,.10)*(6.+20.*b.y*b.y);size=.5+b.z;return vec4(p,smoothstep(0.,.08,f)*smoothstep(per,per*.5,f)*step(z,-2.5));`, { width: .007, streak: .03 });
-  const orbit = sparks(2600, `float s=a.x<.5?-1.:1.;float per=.7+a.y;float k=(t+a.z*per)/per;float cyc=floor(k);float f=fract(k);float u=fract(sin(a.w*77.7+cyc*5.3)*917.3);float an=u*6.283+f*per*4.6;float ra=1.02+f*f*(.5+1.1*b.x)*(b.y>.5?1.:-.35);vec3 p=vec3(s*1.07+cos(an)*ra,sin(an)*ra,(b.z-.5)*.5+f*(b.w-.5)*1.2);
-    col=vec3(1.,.46,.12)*(5.+26.*b.y*b.y);size=.5+b.x*.8;return vec4(p,smoothstep(0.,.1,f)*smoothstep(1.,.4,f)*smoothstep(${(BAR * .5).toFixed(3)},${(BAR * .95).toFixed(3)},t)*step(t,${(TB + .02).toFixed(3)}));`, { width: .0065, streak: .02, seed: 5 });
-  const burst = sparks(7000, `float u=t-${TB.toFixed(4)};if(u<.0)return vec4(0.);float z=a.x*2.-1.,an=a.y*6.2832,rr=sqrt(1.-z*z);vec3 d=vec3(rr*cos(an),rr*sin(an),z);float sh=a.z<.55?1.:.55;float v=(13.5+2.6*(b.x-.5))*sh;float kk=4.6;vec3 o=vec3((a.w<.5?-1.07:1.07)*.35,0.,0.);
-    vec3 p=o+d*v*(1.-exp(-kk*u))/kk+vec3(0.,-1.1*u*u,0.);float tw=.55+.45*sin(u*60.*(.5+b.y)+b.z*40.);col=mix(vec3(1.,.72,.40),vec3(1.,.36,.07),clamp(u*2.2,0.,1.))*(20.*exp(-u*2.4)*(sh>.9?1.:.8)*mix(1.,tw,clamp(u*3.,0.,1.)));size=.7+b.w*.7;return vec4(p,1.);`, { width: .0085, streak: .045, seed: 9 });
-  scene.add(emb, orbit, burst);
-  const pz = T => key([[-.1, -15.5], [BAR * .5, -9.5], [BAR, -5.0], [BAR * 1.5, -4.3], [BAR * 2, -5.6]], T);
-  return { name: 'fire', march, scene, update(T) { for (const s of [emb, orbit, burst]) s.material.uniforms.t.value = T; },
-    camera: T => ({ pos: V3(Math.sin(T * 1.3) * .15 * ss(2.2, .4, T), .05 + Math.sin(T * 2.1) * .1, pz(T)), tar: V3(0, 0, pz(T) + 6), fov: key([[0, 82], [BAR, 60], [BAR * 2, 56]], T), roll: lerp(1.2, 0, ss(0, BAR * .95, T)), near: .02, far: 80, look: true, lim: .7 }) };
+export function fireScene(E, A) {
+  const march = E.march(frag, { uPulse: { value: 0 }, tP: { value: A.pathd }, uD: { value: new THREE.Vector4() } }), scene = new THREE.Scene();
+  // embers rise from points on the strokes
+  const N = 2600, emb = sparks(N, `float per=.55+a.y*.9;float k=(t+a.z*per)/per;float cyc=floor(k),f=fract(k)*per;if(t-f<b.w)return vec4(0.);vec3 r=fract(sin(vec3(a.x*91.7+cyc*3.1,a.w*57.3+cyc*7.7,a.y*33.1+cyc*1.3))*4371.5)-.5;
+    vec3 p=vec3(b.y,b.z,0.)+vec3(r.x*.25,0.,r.z*.6)+vec3(r.x*1.5*f+sin(f*7.+a.x*40.)*.12*f,(1.1+1.9*a.w)*f,r.y*1.1*f);col=mix(vec3(1.,.62,.24),vec3(1.,.28,.05),clamp(f*1.7,0.,1.))*(5.+20.*b.x*b.x);size=.5+a.w*.7;return vec4(p,smoothstep(0.,.05,f)*smoothstep(per,per*.35,f));`, { width: .0075, streak: .035, seed: 5 });
+  { const b = emb.geometry.attributes.b.array, R = rng(3), ks = ['larc', 'rarc', 'hookL', 'hookU']; for (let i = 0; i < N; i++) { const k = ks[R() * 4 | 0], u = R(), p = pointAt(k, u); b[i * 4 + 1] = p[0] * K; b[i * 4 + 2] = p[1] * K; b[i * 4 + 3] = timeAt(k, u); } }
+  scene.add(emb);
+  return { name: 'fire', march, scene, camera: framed({ K }, CUT.fire), update(T, t) { const U = march.uniforms; U.uPulse.value = kick(t, 7); U.uD.value.set(progress('larc', t), progress('rarc', t), progress('hookL', t), progress('hookU', t)); emb.material.uniforms.t.value = t; } };
 }

@@ -32,7 +32,7 @@ export class Engine {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.autoClear = false; r.info.autoReset = false;
     this.noise = noiseTexture();
     this.cam = new THREE.PerspectiveCamera(35, 16 / 9, .05, 1200); this.prevCam = this.cam.clone();
-    this.scenes = {}; this.w = this.h = 0; this.orbit = { yaw: 0, pitch: 0, zoom: 1 };
+    this.ocam = this.cam.clone(); this.overlay = null; this.scenes = {}; this.w = this.h = 0; this.orbit = { yaw: 0, pitch: 0, zoom: 1 };
     this._passes();
   }
   // a ray-marched shot: fragment code gets HEAD prepended, must define main()
@@ -47,11 +47,12 @@ export class Engine {
   resize(w, h) {
     w = Math.max(16, w | 0); h = Math.max(16, h | 0); if (w === this.w && h === this.h) return;
     this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false);
-    for (const k of ['ms', 'plain', 'small', 'mix', 'mb', 'ldr', 'ao', 'ao2']) this[k]?.dispose(); this.bl?.forEach(t => t.dispose()); this.st?.forEach(t => t.dispose());
+    for (const k of ['ms', 'plain', 'small', 'ov', 'mix', 'mb', 'ldr', 'ao', 'ao2']) this[k]?.dispose(); this.bl?.forEach(t => t.dispose()); this.st?.forEach(t => t.dispose());
     const dt = () => { const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; return d; };
     this.ms = this._rt(w, h, { samples: this.samples ?? 4, depthBuffer: true, depthTexture: dt() });
     this.plain = this._rt(w, h, { depthBuffer: true, depthTexture: dt() });
     this.small = this._rt(w, h, { depthBuffer: true, depthTexture: dt() });
+    this.ov = this._rt(w, h, { samples: this.samples ?? 4 });
     this.mix = this._rt(w, h); this.mb = this._rt(w, h); this.ldr = this._rt(w, h, { type: THREE.UnsignedByteType });
     this.ao = this._rt(w >> 1, h >> 1, { type: THREE.UnsignedByteType }); this.ao2 = this._rt(w >> 1, h >> 1, { type: THREE.UnsignedByteType });
     this.bl = []; let a = w, b = h; for (let i = 0; i < 7; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.bl.push(this._rt(a, b)); }
@@ -62,6 +63,7 @@ export class Engine {
     const P = PH;
     // ray-marched shots may run at a reduced internal size; this resolves colour + depth back to full size
     this.pUpres = pass(P + `uniform vec2 k;void main(){vec2 q=min(vUv*k,k-.5*px);vec3 c=texture(tA,q).rgb;o=vec4(c,1.);gl_FragDepth=texture(tB,q).r;}`, { tA: u(null), tB: u(null), px: u(new THREE.Vector2()), k: u(new THREE.Vector2(1, 1)) }, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
+    this.pOver = pass(P + `void main(){o=texture(tA,vUv);}`, { tA: u(null) }, { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.pMix = pass(P + `uniform float k;uniform int mode;void main(){vec3 a=texture(tA,vUv).rgb,b=texture(tB,vUv).rgb;o=vec4(mode==1?a+b*k:mix(a,b,k),1.);}`, { tA: u(null), tB: u(null), k: u(0), mode: u(0) });
     // screen-space AO for mesh shots
     this.pAO = pass(P + `uniform mat4 iP,Pm;uniform float rad;vec3 vp(vec2 q){float d=texture(tB,q).r;vec4 c=iP*vec4(vec3(q,d)*2.-1.,1.);return c.xyz/c.w;}
@@ -110,8 +112,9 @@ export class Engine {
     const pos = c.pos.clone(), tar = c.tar.clone(), up = (c.up ?? new THREE.Vector3(0, 1, 0)).clone();
     if (orbit && (orbit.yaw || orbit.pitch || orbit.zoom !== 1)) {
       const lim = c.lim ?? 1, d = c.look ? tar.clone().sub(pos) : pos.clone().sub(tar), f = d.clone().normalize();
+      const cap = (x, m) => m && m < 9 ? m * Math.tanh(x / m) : x, yaw = cap(orbit.yaw * lim, c.caps?.[0]), pitch = cap(orbit.pitch * lim, c.caps?.[orbit.pitch > 0 ? 1 : 2]);
       const right = new THREE.Vector3().crossVectors(c.look ? f : f.clone().negate(), up).normalize();
-      const q = new THREE.Quaternion().setFromAxisAngle(up.clone().normalize(), orbit.yaw * lim * (c.look ? 1 : -1)); q.multiply(new THREE.Quaternion().setFromAxisAngle(right, orbit.pitch * lim * (c.look ? 1 : -1)));
+      const q = new THREE.Quaternion().setFromAxisAngle(up.clone().normalize(), yaw * (c.look ? 1 : -1)); q.multiply(new THREE.Quaternion().setFromAxisAngle(right, pitch * (c.look ? 1 : -1)));
       d.applyQuaternion(q); if (c.look) { tar.copy(pos).add(d); c.fov *= Math.sqrt(orbit.zoom); } else { d.multiplyScalar(orbit.zoom); pos.copy(tar).add(d); if (c.minY !== undefined) pos.y = Math.max(pos.y, c.minY); }
     }
     cam.fov = c.fov; cam.aspect = this.aspect ?? this.w / this.h; cam.near = c.near ?? .05; cam.far = c.far ?? 1000;
@@ -152,6 +155,8 @@ export class Engine {
     M.iVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); M.pVP.value.multiplyMatrices(this.prevCam.projectionMatrix, this.prevCam.matrixWorldInverse);
     M.shut.value = shutter > 0 ? 1 : 0; M.focus.value = c.focus ?? 5; M.aper.value = this.quality === 'low' ? 0 : (c.aper ?? 0); M.nearZ.value = cam.near; M.farZ.value = cam.far; M.aspect.value.set(1 / cam.aspect, 1);
     this.blit(this.pMB, this.mb);
+    // the emblem line: its own world, laid over the graded-to-be picture after blur so it never smears
+    const O2 = this.overlay; if (O2 && O2.update(t, this)) { this.setCam(this.ocam, O2.camera(t), this.orbit); r.setRenderTarget(this.ov); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(O2.scene, this.ocam); this.pOver.uniforms.tA.value = this.ov.texture; this.blit(this.pOver, this.mb); }
     let src = this.mb; const D = this.pDown.uniforms;
     for (let i = 0; i < this.bl.length; i++) { D.tA.value = src.texture; D.px.value.set(1 / src.width, 1 / src.height); D.first.value = i === 0 ? 1 : 0; this.blit(this.pDown, this.bl[i]); src = this.bl[i]; }
     const S = this.pStreak.uniforms; S.tA.value = this.bl[1].texture; S.px.value.set(1 / this.st[0].width, 0); S.first.value = 1; S.s.value = 1.5; this.blit(this.pStreak, this.st[0]);

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { bar, key, ss, lerp } from '../timeline.js';
+import { bar, ss } from '../timeline.js';
+import { STROKES, framed, toFrame, headLight } from '../path.js';
 const TI = bar(1); // impact on the second bar
 const frag = /* glsl */`
-uniform float uTI;
+uniform float uTI;uniform vec3 uHead;
 #define NF 17.
 float gR;
 float crownH(float tau){return 1.02*(1.-exp(-4.2*tau))*(1.-.35*smoothstep(.9,1.6,tau));}
@@ -60,7 +61,7 @@ vec3 env(vec3 d){
   return c;
 }
 vec3 nrm(vec3 p,float e){vec2 k=vec2(1,-1);return normalize(k.xyy*map(p+k.xyy*e)+k.yyx*map(p+k.yyx*e)+k.yxy*map(p+k.yxy*e)+k.xxx*map(p+k.xxx*e));}
-vec3 lpos(){float tau=uT-uTI;if(tau<0.){float rel=uT-.62;float yc=rel>0.?mix(2.32,.12,pow(rel/(uTI-.62),2.)):2.42-.10*smoothstep(0.,.62,uT);return vec3(0,yc,0);}return vec3(0,-.05-tau*.55,0);}
+vec3 lpos(){float tau=uT-uTI;if(tau<0.){float rel=uT-.62;float yc=rel>0.?mix(2.32,.12,pow(rel/(uTI-.62),2.)):2.42-.10*smoothstep(0.,.62,uT);return vec3(0,yc,0);}return mix(vec3(0,-.05-tau*.4,0),uHead,smoothstep(.0,.22,tau));}
 vec3 shade(vec3 p,vec3 n,vec3 rd,vec3 L,float gl,bool deep){
   float c=sat(-dot(n,rd));float F=.045+.955*pow(1.-c,5.);vec3 R=reflect(rd,n);vec3 col=env(R)*F;
   vec3 rf=refract(rd,n,1./1.48);float th=0.;
@@ -76,7 +77,7 @@ void main(){
   vec3 ro=uCam,rd=rayDir();float t=0.,d=0.;bool hit=false;float tau=uT-uTI;
   float tp=rd.y<0.?(ro.y-0.0)/-rd.y:60.;float tmax=min(tp*1.35+1.2,40.);
   for(int i=0;i<150;i++){d=map(ro+rd*t);if(d<.0006*(1.+t)){hit=true;break;}t+=d;if(t>tmax)break;}
-  vec3 L=lpos();float imp=tau>0.?exp(-tau*2.2):0.;float gl=tau<0.?mix(2.2,5.,smoothstep(.6,1.4,uT)):5.+20.*imp;
+  vec3 L=lpos();float imp=tau>0.?exp(-tau*2.2):0.;float gl=tau<0.?mix(2.2,5.,smoothstep(.6,1.4,uT)):4.2+20.*imp;
   gl*=smoothstep(0.02,.25,uT);
   vec3 col=vec3(0.);vec3 p=ro+rd*min(t,40.);
   if(hit){vec3 n=nrm(p,.0012*(1.+t*.5));bool pool=tau<0.&&p.y<.02;
@@ -97,13 +98,12 @@ void main(){
   vec3 oc=L-ro;float tc=dot(oc,rd);float b=length(oc-rd*tc);float vis=tau<0.?1.:0.;
   col+=GOLD*gl*(.0011/(b*b+.004)+.0007/(b*b+.12))*vis*step(0.,tc);
   if(tau>0.)col+=vec3(1.,.55,.22)*imp*imp*2.2*exp(-length((ro+rd*max(tc,0.)-vec3(0,.12,0))*vec3(.8,1.6,.8))*1.9);
-  float fog=hit?exp(-max(t-5.,0.)*.12):0.;col=mix(vec3(.0012,.0016,.0024),col,hit?fog:0.)+(hit?vec3(0.):col*step(.0,1.)*.999);
+  float fog=hit?exp(-max(t-5.,0.)*.12):0.;col=mix(vec3(.0012,.0016,.0024)+vec3(.012,.017,.027)*exp(-abs(rd.y+.02)*7.)+vec3(.030,.013,.004)*exp(-abs(rd.y+.02)*22.),col,hit?fog:0.)+(hit?vec3(0.):col*step(.0,1.)*.999);
   outColor=vec4(col,1.);writeDepth(p);
 }`;
 export function dropScene(E) {
-  const march = E.march(frag, { uTI: { value: TI } });
-  const V = (a) => new THREE.Vector3(...a);
-  const pos = [[0, [.0, 2.05, 4.1]], [.62, [.12, 1.95, 4.5]], [TI, [.45, .95, 4.7]], [TI + .55, [.95, .98, 4.2]], [TI + .95, [.55, 2.5, 2.1]], [TI + 1.25, [.05, 1.8, .35]], [bar(2) + .05, [0, -.32, .02]]];
-  const tar = [[0, [0, 2.32, 0]], [.62, [0, 2.2, 0]], [TI, [0, .55, 0]], [TI + .55, [0, .42, 0]], [TI + .95, [0, .1, 0]], [bar(2) + .05, [0, -1.4, 0]]];
-  return { name: 'drop', march, update() { }, camera: T => ({ pos: V(key(pos, T)), tar: V(key(tar, T)), up: new THREE.Vector3(0, 1, -ss(TI + .7, TI + 1.2, T) * 2).normalize(), fov: lerp(30, 52, ss(TI + .7, bar(2), T)), roll: ss(TI + .75, bar(2), T) * .8, focus: 4.4, aper: .0, near: .01, far: 60, minY: .12, lim: .9 }) };
+  const march = E.march(frag, { uTI: { value: TI }, uHead: { value: new THREE.Vector3() } });
+  // the drop lands exactly where the first stroke starts
+  const p0 = STROKES.larc[2][0], frame = { K: 2.75, o: [p0[0], p0[1], 0] }, h = new THREE.Vector3();
+  return { name: 'drop', march, update(T, t) { toFrame(frame, headLight(t, h), march.uniforms.uHead.value); }, camera: framed(frame, 0) };
 }
