@@ -24,13 +24,13 @@ export const heads = t => { const h = []; for (const k in STROKES) { const [a, b
 // one position for scene lighting; glides when the pen lifts between strokes
 export const headLight = (t, out = new THREE.Vector3()) => { const at = t => { const h = heads(t); if (h.length) return [h.reduce((s, p) => s + p[0], 0) / h.length, h.reduce((s, p) => s + p[1], 0) / h.length]; let best = null; for (const k in STROKES) if (STROKES[k][1] <= t && (!best || STROKES[k][1] >= STROKES[best][1])) best = k; return best ? pointAt(best, 1) : pointAt('larc', 0); }; let x = 0, y = 0; for (let i = 0; i < 5; i++) { const p = at(t - i * .03); x += p[0] / 5; y += p[1] / 5; } return out.set(x, y, 0); };
 
-// ---------- the camera.  It only ever travels along one straight line: the axis through the emblem's centre.  Over the island, the river and the
+// ---------- the camera.  It only ever travels along one straight line: the axis through the emblem's centre.  Over the solar plant, the river and the
 // city that is a plain vertical climb, in front of the turbines and the platform a plain step backwards.  It never turns, tilts, rolls or follows
 // the beat, and it never changes direction: from the first stroke to the finished emblem it is a single slow retreat.
 export const FOV = 40; const TF = Math.tan(FOV * Math.PI / 360), H0 = .74;
 const T_IN = 1.85, HH = [[T_IN, H0], [bar(4), .757], [bar(6), .80], [bar(7), .885], [bar(8), 1.0], [bar(9), 1.055], [bar(10), 1.08], [bar(11), 1.10], [bar(13), 1.12], [bar(15), 1.13]].map(([t, h]) => [t, Math.log(h)]);
 // how far the time-stop orbit may swing in each world: [yaw, up, down], in radians, so nobody ends up inside a wall or under the floor
-const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.wind, [.42, .30, .30]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [.95, .50, .035]], [CUT.utube, [.9, .45, .045]], [CUT.stars, [.24, .18, .18]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [CUT.form, [1.2, .8, .42]], [99, [1.05, .8, .8]]];
+const CAPS = [[CUT.bore, [1.2, .9, .11]], [CUT.pump, [.085, .045, .045]], [CUT.wind, [.75, .70, .60]], [CUT.storm, [.9, .7, .7]], [CUT.stacks, [.95, .50, .035]], [CUT.utube, [.9, .45, .045]], [CUT.stars, [.24, .18, .18]], [CUT.earth, [.6, .35, .05]], [CUT.city, [9, 1.3, 1.3]], [CUT.form, [1.2, .8, .42]], [99, [1.05, .8, .8]]];
 // the opening is one crane move in two straight parts: level flight over the dunes at a constant height, with the one light held on the centre line, then a plumb drop
 // onto it, through the crown of the derrick to its rotary table.  The flight is timed by the angle at which the light is seen, so it sweeps under the lens evenly.
 const DEG = Math.PI / 180, ZF = 98;

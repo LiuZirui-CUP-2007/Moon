@@ -8,8 +8,8 @@
 
 | 画的是 | 贴合它的是 |
 |---|---|
-| 左环 | 钻台上转动的转盘、地核的边缘、一座弯月形的海岛 |
-| 右环 | 一艘游艇绕着海面跑出来的尾迹 |
+| 左环 | 钻台上转动的转盘、地核的边缘、戈壁上左边那座光热塔的圆形镜场 |
+| 右环 | 右边那座塔的圆形镜场。笔走到哪里，哪里的定日镜就迎着太阳翻过来，再对准塔顶 |
 | 两道弯钩 | 云海上两台并排的风机，叶尖沿着两个圆拖出光轨；最后一小段落在风暴的海面上，海浪不迁就笔画 |
 | 上面两竖 | 暴雨散开后，海上平台的两根桩腿，画到顶时落雷 |
 | 底座 | 雪山峡谷里一条大河的 U 形弯 |
@@ -53,10 +53,12 @@ npm run video          # 离线渲染 video.mp4
 - `src/timeline.js`：节拍、剪辑点和过渡时长。169 BPM，每个镜头都在小节的第一拍换过去
 - `src/path.js`：校徽的笔画、每一笔的起止时间、贯穿全片的镜头
 - `src/ocean.js`：风暴的海面。按真实风浪的频谱（JONSWAP）生成几万道波，每帧在显卡上做逆傅里叶变换叠出来；浪尖折叠的地方就是白沫和飞沫
+- `src/scenes/solar.js`：戈壁上的双塔光热电站。26,964 面定日镜，每一面都单独算朝向
+- `assets/guazhou-*.jpg`、`tools/guazhou.py`：电站周围的真实地面。把 2026 年 8 到 10 月的 22 期无云卫星影像叠起来算清楚，10 米以下的砾石、车道线、铁轨和光伏板再用代码补
 - `src/line.js`：光线、文字和最后的长粗
 - `src/scenes/`：各个场景，都按笔画的坐标搭建
 - `assets/relief.jpg`、`assets/shade.jpg`：雪山的地形和光影，由河流侵蚀模拟算出，河道固定走底座那一笔
-- `src/captions.js`、`assets/captions.json`：右侧两列字。改精神那一列的文字或时间改这个 JSON，出现新字时再跑一次 `tools/captions.py`
+- `src/captions.js`、`assets/captions.json`：右侧两列字。改精神那一列的文字或时间改这个 JSON，出现新字时再跑一次 `tools/captions.py`。`place` 是画面下方的地点和经纬度
 - `src/engine.js`：渲染管线，包括运动模糊、景深、泛光和调色
 - `src/film.js`：镜头顺序、场景之间的过渡和调色
 - `tools/tagline.py`：生成片尾那行小字的字形（`assets/tagline.json`）
@@ -68,5 +70,7 @@ npm run video          # 离线渲染 video.mp4
 - 校徽和校名书法按学校标识图重建成矢量，版权归中国石油大学（北京）
 - 右侧标注的字体是[朱雀仿宋](https://github.com/TrionesType/zhuque)（璇玑造字），SIL OFL 1.1 许可
 - 片尾小字的字体是思源宋体（Noto Serif SC），SIL OFL 1.1 许可
+- 戈壁地面是哨兵二号卫星影像：Contains modified Copernicus Sentinel data 2026
+- 双塔的样子和定日镜的数量参考[甘肃瓜州的“双塔一机”光热电站](https://solarpaces.nrel.gov/project/three-gorges-ctgr-henderson-energy-guazhou-2x50mw-tower-200mw-pv-400mw-wind)，镜场按校徽画成了正圆，和实际形状不同。周围的公路、铁路、光伏阵和绿洲都是卫星图上的真实位置，画面下方的经纬度是两座塔的中点
 - 地球贴图来自 three.js 示例仓库
 - 渲染库 [three.js](https://threejs.org)，MIT 许可

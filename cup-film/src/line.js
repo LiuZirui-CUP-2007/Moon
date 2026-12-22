@@ -10,23 +10,25 @@ const swell = t => { let g = 0; for (let i = 0; i < 3; i++) g += [.20, .30, .50]
 export function buildLine(E, A, sealCam) {
   const scene = new THREE.Scene(), U = { t: { value: 0 }, px: { value: .001 }, k: { value: 1 }, grow: { value: 0 }, pul: { value: 0 }, dim: { value: 1 }, al: { value: 1 } };
   const HW = .075; // half-width of the ribbon that carries core + halo
-  const pos = [], q = [], idx = [];
+  const pos = [], q = [], b0 = [], idx = [];
   for (const k in STROKES) {
-    const n = k === 'outer' || k === 'inner' ? 560 : 220, base = pos.length / 3; let L = 0, last = null;
+    const n = k === 'outer' || k === 'inner' ? 560 : 220, base = pos.length / 3; let L = 0, last = null; const t0 = timeAt(k, 0), late = HW / STROKES[k].len * (timeAt(k, 1) - t0);
     for (let i = 0; i <= n; i++) {
       const u = i / n, p = pointAt(k, u), a = pointAt(k, Math.max(0, u - .004)), b = pointAt(k, Math.min(1, u + .004)), open = n < 500; let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny); nx /= l; ny /= l; if (last) L += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; const tt = timeAt(k, u);
-      const put = (d, w) => { for (const s of [-1, 1]) { pos.push(p[0] + nx * HW * s + ny * d, p[1] + ny * HW * s - nx * d, 0); q.push(s, tt, L, w); } const o = pos.length / 3 - 4; if (o >= base) idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); };
-      if (open && i === 0) put(-HW, HW); put(0, 0); if (open && i === n) put(HW, HW); // a strip past each end carries the round cap
+      const put = (d, w, e = 0) => { for (const s of [-1, 1]) { pos.push(p[0] + nx * HW * s + ny * d, p[1] + ny * HW * s - nx * d, 0); q.push(s, tt + e * late, L + e * HW, w); b0.push(t0); } const o = pos.length / 3 - 4; if (o >= base) idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); };
+      if (open && i === 0) put(-HW, HW); put(0, 0); if (open && i === n) put(HW, HW, 1); // a strip past each end carries the round cap
     }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 4)); g.setAttribute('b', new THREE.Float32BufferAttribute(b0, 1)); g.setIndex(idx);
   const pre = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   // MAX blending would lose the halo where strokes meet, so halo and core are separate passes over the same ribbon
-  const mk = core => new THREE.Mesh(g, new THREE.ShaderMaterial({ ...pre, uniforms: U, vertexShader: `attribute vec4 q;varying vec4 v;void main(){v=q;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec4 v;uniform float t,px,k,grow,pul,dim;void main(){float a=t-v.y;if(a<0.)discard;float d=length(vec2(v.x*${HW.toFixed(4)},v.w));float hot=exp(-a*3.2),w=max(px*1.35,.0021)*(1.+.9*hot+.35*pul)+grow;
+  const mk = core => new THREE.Mesh(g, new THREE.ShaderMaterial({ ...pre, uniforms: U, vertexShader: `attribute vec4 q;attribute float b;varying vec4 v;varying float b0;void main(){v=q;b0=b;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec4 v;varying float b0;uniform float t,px,k,grow,pul,dim;void main(){float a=t-v.y;if(t<b0||a<-.35)discard;
+      // ahead of the pen: how far away it still is, so that both the line and its light end round
+      float sp=length(vec2(dFdx(v.z),dFdy(v.z)))/max(length(vec2(dFdx(v.y),dFdy(v.y))),1e-7),ah=max(-a,0.)*sp,fa=smoothstep(-.35,-.05,a);a=max(a,0.);float d=length(vec2(v.x*${HW.toFixed(4)},max(v.w,ah)));float hot=exp(-a*3.2),w=max(px*1.35,.0021)*(1.+.9*hot+.35*pul)+grow;
       float run=pow(.5+.5*cos(v.z*5.2-t*8.85),24.);
-      ${core ? `float c=smoothstep(w+px*.9,w-px*.9,d);vec3 col=mix(vec3(1.,.84,.58),vec3(1.,.93,.80),hot)*(1.55+5.*hot+.9*pul+1.1*run)*dim;gl_FragColor=vec4(col*c*k,c*k);`
-        : `float e=max(d-w,0.);float s=smoothstep(${HW.toFixed(4)},.03,d);float h=(exp(-e*95.)*.30+exp(-e*34.)*.075)*s;vec3 col=vec3(1.,.50,.15)*h*(.85+3.2*hot+.9*pul+1.2*run)*dim;gl_FragColor=vec4(col*k,min(.62*exp(-e*120.)*s,1.)*k);`}}` }));
+      ${core ? `float c=smoothstep(w+px*.9,w-px*.9,d);vec3 col=mix(vec3(1.,.84,.58),vec3(1.,.93,.80),hot)*(1.55+5.*hot+.9*pul+1.1*run)*dim;c*=fa;gl_FragColor=vec4(col*c*k,c*k);`
+        : `float e=max(d-w,0.);float s=smoothstep(${HW.toFixed(4)},.03,d)*fa;float h=(exp(-e*95.)*.30+exp(-e*34.)*.075)*s;vec3 col=vec3(1.,.50,.15)*h*(.85+3.2*hot+.9*pul+1.2*run)*dim;gl_FragColor=vec4(col*k,min(.62*exp(-e*120.)*s,1.)*k);`}}` }));
   const halo = mk(false), core = mk(true); halo.renderOrder = 0; core.renderOrder = 1; for (const m of [halo, core]) { m.frustumCulled = false; scene.add(m); }
 
   // ring lettering and the year: each glyph ignites as the outer stroke passes it
